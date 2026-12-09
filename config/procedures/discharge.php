@@ -256,6 +256,7 @@ return [
         ],
         [
             'title' => 'In-hospital Procedures & Treatment', 'abbr' => 'Tx', 'fa' => 'اقدامات تشخیصی درمانی در زمان بستری',
+            'separate_rows' => true,
             'fields' => [
                 'medication_treatment' => ['type' => 'boolean', 'label' => 'Medical therapy', 'fa' => 'درمان داروئی'],
                 'medication_treatmentFor' => ['type' => 'multiline', 'label' => 'In-hospital medications', 'fa' => 'نام داروهای زمان بستری', 'show_if' => ['medication_treatment', '1']],

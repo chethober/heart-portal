@@ -55,7 +55,8 @@
     function layoutRow(row, width) {
         const gap = parseFloat(getComputedStyle(row).columnGap) || 12;
         const maxCols = Number(row.dataset.maxCols) || MAX_COLS;
-        const fit = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (MIN_WIDTH + gap))));
+        const minWidth = Number(row.dataset.minWidth) || MIN_WIDTH;
+        const fit = Math.max(1, Math.min(maxCols, Math.floor((width + gap) / (minWidth + gap))));
         let run = [];
         // Spread the run over as few lines as fit, as evenly as possible: 14 fields at four
         // across make lines of 4, 4, 3 and 3 rather than 4, 4, 4 and 2.

@@ -697,10 +697,96 @@
     background: #f9fafb;
   }
 
-  #echo-app .disclosure-part .disclosure-count {
+  #echo-app .disclosure-part .disclosure-count,
+  #echo-app .collapse-bar-btn .disclosure-count {
     margin-inline-start: 4px;
     color: #6b7280;
     font-weight: 500;
+  }
+
+  /* Horizontal row of section/disclosure buttons (e.g. angiography grafts, PCI stents) with panel below. */
+  #echo-app .collapse-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1 1 100%;
+  }
+
+  #echo-app .collapse-bar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 1 1 0;
+    min-width: 120px;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 0.375rem;
+    background: #fff;
+    color: #374151;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+  }
+
+  #echo-app .collapse-bar-btn:hover {
+    border-color: #9ca3af;
+    background: #f9fafb;
+  }
+
+  #echo-app .collapse-bar-btn.is-open {
+    border-color: #4f46e5;
+    background: #eef2ff;
+    color: #3730a3;
+  }
+
+  #echo-app .collapse-bar-btn::after {
+    content: "";
+    flex-shrink: 0;
+    width: 1.15em;
+    height: 1.15em;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236b7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: transform 0.15s ease;
+  }
+
+  #echo-app .collapse-bar-btn.is-open::after {
+    transform: rotate(180deg);
+  }
+
+  #echo-app .collapse-panel {
+    flex: 1 1 100%;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.375rem;
+    background: #f9fafb;
+    padding: 12px 12px 0;
+  }
+
+  #echo-app .dimensions-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #echo-app .dimensions-field input {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+  }
+
+  #echo-app .dimensions-field .dimensions-sep {
+    flex: 0 0 auto;
+    font-weight: 600;
+    color: #6b7280;
+    user-select: none;
+  }
+
+  #echo-app.is-initializing {
+    visibility: hidden;
   }
 
   @keyframes tabFadeIn {

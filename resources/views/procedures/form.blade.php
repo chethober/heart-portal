@@ -33,7 +33,7 @@
         foreach ($sections as $section) {
             if (str_contains($section['title'], ' on ')) {
                 $grafts ??= count($tabs);
-                $tabs[$grafts] ??= ['title' => 'Grafts', 'collapse' => true, 'fields' => []];
+                $tabs[$grafts] ??= ['title' => 'Grafts', 'collapse' => true, 'collapse_bar' => true, 'fields' => []];
                 foreach ($section['fields'] as $name => $field) {
                     $tabs[$grafts]['fields'][$name] = [...$field, 'panel' => $section['title']];
                 }
@@ -80,7 +80,8 @@
     <script src="/echo-form/voice-input.js" defer></script>
     @include('studies.partials.form-styles')
 
-    <div id="echo-app" dir="{{ $rtl ? 'rtl' : 'ltr' }}" lang="{{ $rtl ? 'fa' : 'en' }}"
+    <style>#echo-app.is-initializing { visibility: hidden; }</style>
+    <div id="echo-app" class="is-initializing" dir="{{ $rtl ? 'rtl' : 'ltr' }}" lang="{{ $rtl ? 'fa' : 'en' }}"
          x-data="procedureForm({
              watched: @js($watched),
              section: {{ $active }},
@@ -172,6 +173,7 @@
                     // shown only while a checkbox here is ticked don't break its run: they follow it,
                     // captioned with that checkbox's label when they are checkboxes themselves.
                     $isBox = fn (array $field) => $field['type'] === 'boolean' || ($field['widget'] ?? null) === 'checkbox';
+                    $separateRows = $section['separate_rows'] ?? false;
                     $items = [];
                     $dependents = [];
                     $runOf = [];
@@ -181,26 +183,26 @@
                         if ($parent !== null && isset($runOf[$parent])) {
                             $list = &$dependents[$runOf[$parent]];
                             $last = $list === null ? null : array_key_last($list);
-                            if ($box && $last !== null && $list[$last]['booleans'] && $list[$last]['parent'] === $parent) {
+                            if (! $separateRows && $box && $last !== null && $list[$last]['booleans'] && $list[$last]['parent'] === $parent) {
                                 $list[$last]['fields'][$name] = $field;
                             } else {
                                 $list[] = ['booleans' => $box, 'group' => $field['panel'] ?? $field['group'] ?? null, 'parent' => $parent,
                                     'caption' => $box ? $section['fields'][$parent]['label'] : null, 'fields' => [$name => $field]];
                             }
                             unset($list);
-                            if ($box) {
+                            if (! $separateRows && $box) {
                                 $runOf[$name] = $runOf[$parent];
                             }
                             continue;
                         }
                         $last = array_key_last($items);
-                        if ($box && $last !== null && $items[$last]['booleans'] && $items[$last]['group'] === ($field['panel'] ?? $field['group'] ?? null)) {
+                        if (! $separateRows && $box && $last !== null && $items[$last]['booleans'] && $items[$last]['group'] === ($field['panel'] ?? $field['group'] ?? null)) {
                             $items[$last]['fields'][$name] = $field;
                         } else {
                             $items[] = ['booleans' => $box, 'group' => $field['panel'] ?? $field['group'] ?? null, 'fields' => [$name => $field]];
                             $last = array_key_last($items);
                         }
-                        if ($box) {
+                        if (! $separateRows && $box) {
                             $runOf[$name] = $last;
                         }
                     }
@@ -210,6 +212,7 @@
                     // at a time (the first with an error opens).
                     $groups = collect($items)->chunkWhile(fn (array $item, int $key, $chunk) => $item['group'] === $chunk->last()['group'])->values();
                     $collapse = $section['collapse'] ?? false;
+                    $collapseBar = $section['collapse_bar'] ?? false;
                     $openGroup = $groups->search(fn ($chunk) => $chunk->contains(fn (array $item) => collect($item['fields'])->keys()->contains(fn ($name) => $errors->has($name))));
                     if ($collapse && $openGroup === false) {
                         $errorPanel = collect($section['fields'])->filter(fn (array $field, string $name) => $errors->has($name))->first()['panel'] ?? null;
@@ -217,27 +220,123 @@
                             $openGroup = $groups->search(fn ($chunk) => $chunk->first()['group'] === $errorPanel);
                         }
                     }
+                    $disclosureGroups = config('procedures.'.$procedure.'.disclosure_groups', []);
+                    $disclosureBars = config('procedures.'.$procedure.'.disclosure_bars', []);
+                    $inlineDisclosures = config('procedures.'.$procedure.'.inline_disclosures', []);
+                    $oneRowGroups = config('procedures.'.$procedure.'.one_row_groups', []);
+                    $hiddenHeadings = config('procedures.'.$procedure.'.hidden_group_headings', []);
+                    $skipParts = [];
                 @endphp
                 <div id="sec-{{ $index }}" class="form-section {{ $index === $active ? 'active' : '' }}" data-section="{{ $index }}" :class="{ 'active': section === {{ $index }} }"
-                     @if ($section['collapse'] ?? false) x-data="{ part: @js($openGroup === false ? null : $openGroup) }" @endif>
+                     @if ($collapse) x-data="{ part: @js($openGroup === false ? null : $openGroup) }" @endif>
                     <div class="form-section-header">{{ $section['title'] }}</div>
                     <div class="row">
-                        @foreach ($groups as $part => $chunk)
-                            @php $group = $chunk->first()['group']; @endphp
-                            @if ($collapse && $group !== null)
-                                <div class="collapse-part" :class="{ 'is-open': part === {{ $part }} }">
-                                    <button type="button" class="collapse-trigger" :aria-expanded="part === {{ $part }}" x-on:click="part = part === {{ $part }} ? null : {{ $part }}">{{ $group }}</button>
-                                    <div class="row" x-show="part === {{ $part }}" @if ($openGroup !== $part) x-cloak @endif>
-                                        @include('procedures.partials.group-items', ['items' => $chunk])
+                        @if ($collapse && $collapseBar)
+                            <div class="collapse-bar">
+                                @foreach ($groups as $part => $chunk)
+                                    @php $group = $chunk->first()['group']; @endphp
+                                    @if ($group !== null)
+                                        <button type="button" class="collapse-bar-btn" :class="{ 'is-open': part === {{ $part }} }" :aria-expanded="part === {{ $part }}" x-on:click="part = part === {{ $part }} ? null : {{ $part }}">
+                                            <span>{{ $group }}</span>
+                                        </button>
+                                    @endif
+                                @endforeach
+                            </div>
+                            @foreach ($groups as $part => $chunk)
+                                @php $group = $chunk->first()['group']; @endphp
+                                @if ($group !== null)
+                                    <div class="collapse-panel" x-show="part === {{ $part }}" @if ($openGroup !== $part) x-cloak @endif>
+                                        <div class="row">
+                                            @include('procedures.partials.group-items', ['items' => $chunk])
+                                        </div>
                                     </div>
-                                </div>
-                            @else
-                                @if ($group !== null && ! in_array($group, config('procedures.'.$procedure.'.disclosure_groups', []), true))
-                                    <div class="subsection-title" style="flex: 1 1 100%; margin: 8px 0 0">{{ $group }}</div>
+                                @else
+                                    @include('procedures.partials.group-items', ['items' => $chunk])
                                 @endif
-                                @include('procedures.partials.group-items', ['items' => $chunk])
-                            @endif
-                        @endforeach
+                            @endforeach
+                        @else
+                            @foreach ($groups as $part => $chunk)
+                                @if (in_array($part, $skipParts, true))
+                                    @continue
+                                @endif
+                                @php
+                                    $group = $chunk->first()['group'];
+                                    $nextChunk = $groups->get($part + 1);
+                                    $nextGroup = $nextChunk?->first()['group'];
+                                    $barSpec = collect($disclosureBars)->first(fn (array $bar) => in_array($group, $bar, true));
+                                @endphp
+                                @if ($collapse && $group !== null)
+                                    <div class="collapse-part" :class="{ 'is-open': part === {{ $part }} }">
+                                        <button type="button" class="collapse-trigger" :aria-expanded="part === {{ $part }}" x-on:click="part = part === {{ $part }} ? null : {{ $part }}">{{ $group }}</button>
+                                        <div class="row" x-show="part === {{ $part }}" @if ($openGroup !== $part) x-cloak @endif>
+                                            @include('procedures.partials.group-items', ['items' => $chunk])
+                                        </div>
+                                    </div>
+                                @elseif ($nextGroup !== null && in_array($nextGroup, $inlineDisclosures, true))
+                                    @php
+                                        $skipParts[] = $part + 1;
+                                        $inlineHasErrors = $nextChunk->contains(fn (array $item) => collect($item['fields'])->keys()->contains(fn ($name) => $errors->has($name)));
+                                    @endphp
+                                    <div class="row" style="margin-bottom: 0;"
+                                         x-data="{ open: @js($inlineHasErrors), set: 0, recount() { this.set = Array.from(this.$refs.panel.querySelectorAll('select[name], input[name], textarea[name]')).filter((el) => el.type === 'checkbox' ? el.checked : el.value !== '').length } }"
+                                         x-init="recount()" x-on:change="recount()" x-on:input="recount()" x-on:choices-sync.window="$nextTick(() => recount())">
+                                        @include('procedures.partials.group-items', ['items' => $chunk])
+                                        <div class="field" style="justify-content: flex-end;">
+                                            <button type="button" class="collapse-bar-btn" :class="{ 'is-open': open }" :aria-expanded="open" x-on:click="open = ! open">
+                                                <span>{{ $nextGroup }} <span class="disclosure-count" x-show="set > 0" x-cloak x-text="'(' + set + ')'"></span></span>
+                                            </button>
+                                        </div>
+                                        <div class="collapse-panel" style="flex: 1 1 100%;" x-ref="panel" x-show="open" @unless ($inlineHasErrors) x-cloak @endunless>
+                                            <div class="row">
+                                                @include('procedures.partials.group-items', ['items' => $nextChunk])
+                                            </div>
+                                        </div>
+                                    </div>
+                                @elseif ($barSpec !== null)
+                                    @php
+                                        $barParts = [];
+                                        for ($bp = $part; $bp < $groups->count(); $bp++) {
+                                            $bg = $groups[$bp]->first()['group'];
+                                            if (! in_array($bg, $barSpec, true)) {
+                                                break;
+                                            }
+                                            $barParts[] = $bp;
+                                            $skipParts[] = $bp;
+                                        }
+                                        $barOpen = collect($barParts)->first(fn (int $bp) => $groups[$bp]->contains(fn (array $item) => collect($item['fields'])->keys()->contains(fn ($name) => $errors->has($name))));
+                                    @endphp
+                                    <div style="flex: 1 1 100%;"
+                                         x-data="{ active: @js($barOpen), counts: {}, recount() { @foreach ($barParts as $bp) this.counts[{{ $bp }}] = Array.from(this.$refs.panel{{ $bp }}.querySelectorAll('select[name], input[name], textarea[name]')).filter((el) => el.type === 'checkbox' ? el.checked : el.value !== '').length; @endforeach } }"
+                                         x-init="recount()" x-on:change="recount()" x-on:input="recount()" x-on:choices-sync.window="$nextTick(() => recount())">
+                                        <div class="collapse-bar">
+                                            @foreach ($barParts as $bp)
+                                                <button type="button" class="collapse-bar-btn" :class="{ 'is-open': active === {{ $bp }} }" :aria-expanded="active === {{ $bp }}" x-on:click="active = active === {{ $bp }} ? null : {{ $bp }}">
+                                                    <span>{{ $groups[$bp]->first()['group'] }} <span class="disclosure-count" x-show="(counts[{{ $bp }}] || 0) > 0" x-cloak x-text="'(' + counts[{{ $bp }}] + ')'"></span></span>
+                                                </button>
+                                            @endforeach
+                                        </div>
+                                        @foreach ($barParts as $bp)
+                                            <div class="collapse-panel" style="margin-top: 10px;" x-ref="panel{{ $bp }}" x-show="active === {{ $bp }}" @if ($barOpen !== $bp) x-cloak @endif>
+                                                <div class="row">
+                                                    @include('procedures.partials.group-items', ['items' => $groups[$bp]])
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @else
+                                    @if ($group !== null && ! in_array($group, [...$disclosureGroups, ...$hiddenHeadings], true))
+                                        <div class="subsection-title" style="flex: 1 1 100%; margin: 8px 0 0">{{ $group }}</div>
+                                    @endif
+                                    @if ($group !== null && in_array($group, $oneRowGroups, true))
+                                        <div class="row" data-max-cols="6" data-min-width="140" style="margin-bottom: 0;">
+                                            @include('procedures.partials.group-items', ['items' => $chunk])
+                                        </div>
+                                    @else
+                                        @include('procedures.partials.group-items', ['items' => $chunk])
+                                    @endif
+                                @endif
+                            @endforeach
+                        @endif
                     </div>
                 </div>
             @endforeach
@@ -317,6 +416,13 @@
                     this.mark();
                     this.datepickers();
                     try { this.toggle(localStorage.getItem('procedureForm_live_preview') === 'true'); } catch (e) {}
+                    const reveal = () => { this.$el.classList.remove('is-initializing'); };
+                    if (document.readyState === 'loading') {
+                        window.addEventListener('DOMContentLoaded', () => requestAnimationFrame(reveal), { once: true });
+                    } else {
+                        requestAnimationFrame(reveal);
+                    }
+                    setTimeout(reveal, 1500);
                 },
                 get form() { return this.$refs.form; },
 
@@ -495,11 +601,15 @@
                     this.active = 0;
                 },
                 directions(drug) {
-                    const routes = @js(\App\Support\Prescribing::ROUTES);
-                    const frequencies = @js(\App\Support\Prescribing::FREQUENCIES);
-                    const dose = [drug.dose, drug.dose ? drug.unit : null].filter(Boolean).join(' ');
+                    const routes = @js(collect(\App\Support\Prescribing::ROUTES)->map(fn (string $label) => __($label))->all());
+                    const frequencies = @js(collect(\App\Support\Prescribing::FREQUENCIES)->map(fn (string $label) => __($label))->all());
+                    const units = @js(collect(\App\Support\Prescribing::UNITS)->mapWithKeys(fn (string $unit) => [$unit => __($unit)])->all());
+                    const forDuration = @js(__('for :duration'));
+                    const unit = drug.unit ? (units[drug.unit] ?? drug.unit) : null;
+                    const dose = [drug.dose, drug.dose ? unit : null].filter(Boolean).join(' ');
+                    const duration = drug.duration ? forDuration.replace(':duration', drug.duration) : null;
                     return [dose, routes[drug.route] ?? drug.route, frequencies[drug.frequency] ?? drug.frequency,
-                        drug.duration ? 'for ' + drug.duration : null, drug.instructions].filter(Boolean).join(' — ');
+                        duration, drug.instructions].filter(Boolean).join(' — ');
                 },
                 pick(drug) {
                     const directions = this.directions(drug);
@@ -573,6 +683,37 @@
                     if (! this.open) return;
                     this.open = false;
                     if (focus) this.$refs.trigger.focus();
+                },
+            };
+        }
+
+        /** Two inputs separated by × that store a combined "A×B" value in the hidden input. */
+        function dimensionsField(id, initial) {
+            return {
+                val: initial || '',
+                a: '',
+                b: '',
+                init() { this.parse(this.val); },
+                load() {
+                    const el = document.getElementById(id);
+                    this.val = el ? el.value : '';
+                    this.parse(this.val);
+                },
+                parse(raw) {
+                    const parts = String(raw || '').split(/[x×*]/i);
+                    this.a = (parts[0] || '').trim();
+                    this.b = parts.length > 1 ? parts.slice(1).join('×').trim() : '';
+                },
+                sync() {
+                    const a = this.a.trim();
+                    const b = this.b.trim();
+                    this.val = a && b ? a + '×' + b : (a || b);
+                    const el = document.getElementById(id);
+                    if (el) {
+                        el.value = this.val;
+                        el.dispatchEvent(new Event('input', { bubbles: true }));
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
                 },
             };
         }

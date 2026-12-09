@@ -407,52 +407,55 @@ test('the vessel characteristics dropdown posts and saves its fields, and anothe
     expect($study->fresh()->lad_TIMI_Flow)->toBe('4');
 });
 
-test('the angioplasty form hides each territory\'s lesion fields until the territory is chosen', function () {
+test('the angioplasty form places the description of lesion button in the first row of each territory', function () {
     $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
 
     foreach ([1, 2, 3] as $n) {
-        preg_match("/x-show=\"! \['', '0'\]\.includes\(v\['t{$n}_territory_of_intervention'\] \?\? ''\)\"\s+x-cloak\s*>/", $html, $found, PREG_OFFSET_CAPTURE);
-        expect($found)->not->toBeEmpty('territory '.$n.' lesion block is not hidden');
-        $start = $found[0][1];
-        $block = substr($html, $start, strpos($html, 'class="subsection-title"', $start) - $start);
+        $territoryPos = strpos($html, "name=\"t{$n}_territory_of_intervention\"");
+        $btnPos = strpos($html, '<span>description of lesion <span class="disclosure-count"', $territoryPos);
+        $panelPos = strpos($html, 'class="collapse-panel"', $btnPos);
+        $nextGroupPos = strpos($html, "name=\"t{$n}_guiding_catheters_name1\"", $panelPos);
 
+        expect($territoryPos)->not->toBeFalse()
+            ->and($btnPos)->toBeGreaterThan($territoryPos)
+            ->and($panelPos)->toBeGreaterThan($btnPos)
+            ->and($nextGroupPos)->toBeGreaterThan($panelPos);
+
+        $panel = substr($html, $panelPos, $nextGroupPos - $panelPos);
+        expect($panel)->toContain('x-show="open"')->toContain('x-cloak');
         foreach (['description_of_lesion', 'lesion_length', 'thrombosis', 'calcification', 'in_stent_restenosis', 'other_lesion', 'preprocedural', 'postprocedural'] as $field) {
-            expect($block)->toContain("name=\"t{$n}_{$field}\"");
+            expect($panel)->toContain("name=\"t{$n}_{$field}\"");
         }
-        expect($block)->not->toContain("name=\"t{$n}_territory_of_intervention\"")->not->toContain("name=\"t{$n}_guiding_catheters_name1\"");
-        // The territory itself stays visible, before the hidden block.
-        expect(strpos($html, "name=\"t{$n}_territory_of_intervention\""))->toBeLessThan($start);
     }
-    expect(substr_count($html, "includes(v['t1_territory_of_intervention']"))->toBe(1);
 });
 
-test('a saved territory shows its lesion fields at once on edit', function () {
+test('a saved territory keeps its lesion fields on edit', function () {
     [$payload] = procedurePayload('angioplasty');
     $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [...$payload, 't2_territory_of_intervention' => '2', 't2_description_of_lesion' => '1', 't1_description_of_lesion' => '2'])->assertSessionHasNoErrors()->assertRedirect();
     $study = AngioplastyStudy::withoutGlobalScope(HospitalScope::class)->sole();
     expect($study->t2_description_of_lesion)->toBe('1')->and($study->t1_description_of_lesion)->toBe('2');
 
     $html = $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}/edit")->assertOk()->getContent();
-    expect($html)->toMatch("/includes\(v\['t2_territory_of_intervention'\] \?\? ''\)\"\s*>/")
-        ->and($html)->toMatch("/includes\(v\['t1_territory_of_intervention'\] \?\? ''\)\"\s+x-cloak\s*>/")
-        ->and($html)->toContain('<option value="1" selected>stenotic</option>');
+    expect($html)->toContain('<option value="1" selected>stenotic</option>');
 });
 
-test('the angioplasty form shows only stent 1 and folds the other stents behind buttons', function () {
+test('the angioplasty form arranges stent1, stent2 and stent3 buttons in one row with none open by default', function () {
     $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
 
-    // Stents 2 and 3 of each of the three territories.
-    expect(substr_count($html, '<span>stent2 <span class="disclosure-count"'))->toBe(3)
+    expect(substr_count($html, '<span>stent1 <span class="disclosure-count"'))->toBe(3)
+        ->and(substr_count($html, '<span>stent2 <span class="disclosure-count"'))->toBe(3)
         ->and(substr_count($html, '<span>stent3 <span class="disclosure-count"'))->toBe(3)
-        ->and($html)->not->toContain('<span>stent1 <span class="disclosure-count"')
-        ->and($html)->toContain('class="subsection-title" style="flex: 1 1 100%; margin: 8px 0 0">stent1<');
+        ->and($html)->not->toContain('class="subsection-title" style="flex: 1 1 100%; margin: 8px 0 0">stent1<')
+        ->and($html)->toContain('active: null');
 
-    $start = strpos($html, '<span>stent2 <span class="disclosure-count"');
-    $panel = substr($html, $start, strpos($html, 'class="disclosure-part"', $start) - $start);
-    expect($panel)->toContain('x-show="open"')->toContain('name="t1_stentType2"')->toContain('name="t1_s2_stentOverlapping"')
-        ->not->toContain('name="t1_stentType3"')->not->toContain('name="t1_stentType1"');
-    expect(strpos($html, 'name="t1_stentType1"'))->toBeLessThan($start);
-    expect($html)->toContain('name="t3_stentType3"');
+    $barPos = strpos($html, '<span>stent1 <span class="disclosure-count"');
+    $s2BtnPos = strpos($html, '<span>stent2 <span class="disclosure-count"', $barPos);
+    $s3BtnPos = strpos($html, '<span>stent3 <span class="disclosure-count"', $s2BtnPos);
+    $s1PanelPos = strpos($html, 'name="t1_stentType1"', $s3BtnPos);
+
+    expect($s2BtnPos)->toBeGreaterThan($barPos)
+        ->and($s3BtnPos)->toBeGreaterThan($s2BtnPos)
+        ->and($s1PanelPos)->toBeGreaterThan($s3BtnPos);
 });
 
 test('the angioplasty bifurcating lesion fields are folded behind a button', function () {
@@ -617,4 +620,80 @@ test('an RHC study keeps the written-in indication only for Other, and keeps a r
 
     $this->actingAs($this->nurse)->put("/dashboard/procedures/rhc/{$study->id}", [...$payload, 'indication' => '1', 'indication_other' => 'Shunt work-up'])->assertSessionHasNoErrors()->assertRedirect();
     expect($study->fresh()->indication)->toBe('1')->and($study->fresh()->indication_other)->toBeNull()->and($study->fresh()->qID)->toBe('R-17');
+});
+
+test('the header search bar icon is a submit button', function () {
+    $html = $this->actingAs($this->nurse)->get('/dashboard')->assertOk()->getContent();
+    expect($html)->toMatch('/<form[^>]+role="search"[^>]*>.*?<button type="submit"[^>]+aria-label="Search"/s');
+});
+
+test('the angiography and angioplasty forms hide their un-enhanced markup until scripts initialize', function () {
+    foreach (['angiography', 'angioplasty'] as $procedure) {
+        $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, $procedure))->assertOk()->getContent();
+        expect($html)->toContain('id="echo-app" class="is-initializing"')
+            ->toContain('requestAnimationFrame(reveal)');
+    }
+});
+
+test('the angiography grafts section arranges all X on Y buttons in the first row with panels underneath', function () {
+    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angiography'))->assertOk()->getContent();
+
+    $barPos = strpos($html, '<div class="collapse-bar">');
+    expect($barPos)->not->toBeFalse();
+    $panelPos = strpos($html, '<div class="collapse-panel"', $barPos);
+    $bar = substr($html, $barPos, $panelPos - $barPos);
+
+    foreach (['SVG on OM', 'SVG on D', 'SVG on PD', 'SVG on LAD', 'SVG on Ramus', 'LIMA on LAD'] as $graft) {
+        expect($bar)->toContain("<span>{$graft}</span>");
+    }
+});
+
+test('the angioplasty form puts technical details in one row, procedure medications as checkboxes, adjunctive fields before bifurcation, and split stent size inputs', function () {
+    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
+
+    expect($html)->toContain('data-max-cols="6" data-min-width="140"');
+
+    foreach (['aspirin', 'heparin', 'IV_TNG', 'clopidogrel', 'prasugrel', 'ticagrelor'] as $med) {
+        expect($html)->toMatch('/<input type="checkbox" name="'.$med.'" value="1"/');
+    }
+
+    foreach ([1, 2] as $n) {
+        $postPos = strpos($html, "name=\"t{$n}_postdilatation\"");
+        $aspPos = strpos($html, "name=\"t{$n}_aspiration_thrombectomy\"");
+        $balPos = strpos($html, "name=\"t{$n}_balloon_angioplasty\"");
+        $bifPos = strpos($html, '<span>Bifurcating lesion <span class="disclosure-count"', $postPos);
+        expect($aspPos)->toBeGreaterThan($postPos)
+            ->and($balPos)->toBeGreaterThan($aspPos)
+            ->and($bifPos)->toBeGreaterThan($balPos);
+    }
+
+    expect($html)->toContain('class="dimensions-field"')
+        ->toContain('name="t1_stentSize"')
+        ->toContain('&times;');
+
+    [$payload] = procedurePayload('angioplasty');
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [...$payload, 't1_stentSize' => '3.0×18'])->assertSessionHasNoErrors()->assertRedirect();
+    $study = AngioplastyStudy::withoutGlobalScope(HospitalScope::class)->sole();
+    expect($study->t1_stentSize)->toBe('3.0×18');
+});
+
+test('the discharge Tx section shows all in-hospital procedures in separate rows instead of a dropdown', function () {
+    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'discharge'))->assertOk()->getContent();
+
+    $txStart = strpos($html, '<div class="form-section-header">In-hospital Procedures &amp; Treatment</div>');
+    $txEnd = strpos($html, '<div class="form-section-header">In-hospital Complications</div>', $txStart);
+    $tx = substr($html, $txStart, $txEnd - $txStart);
+
+    expect($tx)->not->toContain('cx-group-dropdown');
+    foreach (['medication_treatment', 'angiography_coroners', 'angioplasty_coroners', 'heart_katetrism', 'heart_device', 'ablationArythmie'] as $proc) {
+        expect($tx)->toContain("name=\"{$proc}\"");
+    }
+});
+
+test('the discharge Meds drug directions follow the system language', function () {
+    $enHtml = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'discharge'))->assertOk()->getContent();
+    expect($enHtml)->toContain('Once daily')->toContain('Oral');
+
+    $faHtml = $this->actingAs($this->nurse)->withCookie('locale', 'fa')->get(startStudyUrl($this->nurse, 'discharge'))->assertOk()->getContent();
+    expect($faHtml)->toContain('روزی یک بار')->toContain('خوراکی');
 });

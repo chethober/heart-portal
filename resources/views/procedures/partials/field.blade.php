@@ -20,12 +20,12 @@
         : [];
 @endphp
 <div class="field {{ $sub ?? false ? 'is-sub' : '' }}" @if ($visible($field)) x-show="{{ $visible($field) }}" x-cloak @endif
-     @if ($segmentNames !== [] || in_array($field['type'], ['multiline', 'diagnoses'], true)) style="flex: 1 1 100%" @endif>
+     @if ($segmentNames !== [] || in_array($field['type'], ['multiline', 'diagnoses'], true) || (($separateRows ?? false) && $field['type'] === 'boolean')) style="flex: 1 1 100%" @endif>
     @if ($field['type'] === 'diagnoses')
         <label>{{ $field['label'] }}</label>
         @include('clinical.partials.diagnosis-picker', ['name' => $name, 'selected' => old($name, $values[$name] ?? [])])
     @elseif ($field['type'] === 'boolean')
-        <label style="display:flex;align-items:center;gap:8px;margin-top:22px">
+        <label style="display:flex;align-items:center;gap:8px;{{ ($separateRows ?? false) ? '' : 'margin-top:22px' }}">
             <input type="checkbox" name="{{ $name }}" value="1" @checked((bool) $value($name))
                    @if ($watched->has($name)) x-on:change="v['{{ $name }}'] = $event.target.checked ? '1' : ''" @endif>
             <span>{{ $field['label'] }}</span>
@@ -69,7 +69,16 @@
                 <input id="f-{{ $name }}" type="text" name="{{ $name }}" value="{{ $value($name) }}" placeholder="HH:MM" class="no-voice" {!! $model($name) !!}>
                 @break
             @default
-                <input id="f-{{ $name }}" type="text" name="{{ $name }}" value="{{ $value($name) }}" {!! $model($name) !!}>
+                @if (($field['widget'] ?? null) === 'dimensions')
+                    <div class="dimensions-field" x-data="dimensionsField(@js('f-'.$name), @js((string) $value($name)))" x-on:choices-sync.window="load()">
+                        <input id="f-{{ $name }}" type="hidden" name="{{ $name }}" x-model="val" {!! $model($name) !!}>
+                        <input type="text" x-model="a" x-on:input="sync()" placeholder="3.0" class="no-voice" aria-label="{{ $field['label'] }} (1)">
+                        <span class="dimensions-sep" aria-hidden="true">&times;</span>
+                        <input type="text" x-model="b" x-on:input="sync()" placeholder="18" class="no-voice" aria-label="{{ $field['label'] }} (2)">
+                    </div>
+                @else
+                    <input id="f-{{ $name }}" type="text" name="{{ $name }}" value="{{ $value($name) }}" {!! $model($name) !!}>
+                @endif
         @endswitch
     @endif
     @error($name) <span class="small" style="color:#dc2626">{{ $message }}</span> @enderror
