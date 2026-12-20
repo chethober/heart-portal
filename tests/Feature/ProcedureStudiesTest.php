@@ -5,6 +5,7 @@ use App\Enums\StudyStatus;
 use App\Models\Admission;
 use App\Models\AngiographyStudy;
 use App\Models\AngioplastyStudy;
+use App\Models\DischargeStudy;
 use App\Models\EchoStudy;
 use App\Models\Hospital;
 use App\Models\Patient;
@@ -677,17 +678,47 @@ test('the angioplasty form puts technical details in one row, procedure medicati
     expect($study->t1_stentSize)->toBe('3.0×18');
 });
 
-test('the discharge Tx section shows all in-hospital procedures in separate rows instead of a dropdown', function () {
+test('the discharge Tx section shows always-visible text fields per procedure without reveal toggles', function () {
     $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'discharge'))->assertOk()->getContent();
 
     $txStart = strpos($html, '<div class="form-section-header">In-hospital Procedures &amp; Treatment</div>');
     $txEnd = strpos($html, '<div class="form-section-header">In-hospital Complications</div>', $txStart);
     $tx = substr($html, $txStart, $txEnd - $txStart);
 
-    expect($tx)->not->toContain('cx-group-dropdown');
-    foreach (['medication_treatment', 'angiography_coroners', 'angioplasty_coroners', 'heart_katetrism', 'heart_device', 'ablationArythmie'] as $proc) {
-        expect($tx)->toContain("name=\"{$proc}\"");
+    expect($tx)->not->toContain('cx-group-dropdown')
+        ->not->toContain('x-show="v[');
+
+    foreach (['medication_treatment', 'angiography_coroners', 'angioplasty_coroners', 'heart_katetrism', 'heart_device', 'ablationArythmie'] as $toggle) {
+        expect($tx)->not->toContain("name=\"{$toggle}\"");
     }
+
+    foreach ([
+        'medication_treatmentFor',
+        'angiography_coronersFor',
+        'angioplasty_coronersFor',
+        'heart_katetrismFor',
+        'heart_deviceFor',
+        'ablationArythmieFor',
+        'other_treatmentPrpcedure',
+    ] as $field) {
+        expect($tx)->toContain("name=\"{$field}\"");
+    }
+
+    [$payload] = procedurePayload('discharge');
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/discharge', [
+        ...$payload,
+        'angiography_coronersFor' => 'Normal coronary arteries',
+        'medication_treatmentFor' => 'ASA, Atorvastatin',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study = DischargeStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    expect($study->angiography_coronersFor)->toBe('Normal coronary arteries')
+        ->and($study->medication_treatmentFor)->toBe('ASA, Atorvastatin');
+
+    $this->actingAs($this->nurse)->get("/dashboard/procedures/discharge/{$study->id}")
+        ->assertOk()
+        ->assertSee('Normal coronary arteries')
+        ->assertSee('ASA, Atorvastatin');
 });
 
 test('the discharge Meds drug directions follow the system language', function () {
