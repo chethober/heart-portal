@@ -45,6 +45,8 @@ abstract class ProcedureReport
         'rhc' => RhcReport::class,
         'peripheral' => PeripheralReport::class,
         'intervention' => InterventionReport::class,
+        'followup' => FollowupReport::class,
+        'eps' => EpsReport::class,
     ];
 
     /**

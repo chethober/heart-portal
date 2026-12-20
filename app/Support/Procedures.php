@@ -5,6 +5,8 @@ namespace App\Support;
 use App\Models\AngiographyStudy;
 use App\Models\AngioplastyStudy;
 use App\Models\DischargeStudy;
+use App\Models\EpsStudy;
+use App\Models\FollowupStudy;
 use App\Models\InterventionStudy;
 use App\Models\PeripheralStudy;
 use App\Models\ProcedureStudy;
@@ -28,6 +30,8 @@ final class Procedures
         'peripheral' => PeripheralStudy::class,
         'intervention' => InterventionStudy::class,
         'discharge' => DischargeStudy::class,
+        'followup' => FollowupStudy::class,
+        'eps' => EpsStudy::class,
     ];
 
     /**

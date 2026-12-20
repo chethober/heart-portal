@@ -2,6 +2,7 @@
 
 use App\Enums\Role;
 use App\Models\Admission;
+use App\Models\DischargeStudy;
 use App\Models\EchoStudy;
 use App\Models\Hospital;
 use App\Models\Patient;
@@ -82,4 +83,53 @@ test('echo studies can be linked to one of the patient\'s admissions', function 
     $study = EchoStudy::sole();
     expect($study->admission_id)->toBe($admission->id)
         ->and($study->toFormArray()['admission_id'])->toBe((string) $admission->id);
+});
+
+test('the lookup payload includes admission details and bomi from the latest discharge study, gated by admission.view', function () {
+    $this->patient->update(['home_phone' => '0351112233', 'emergency_phone' => '09131112233']);
+    $admission = Admission::factory()->for($this->patient)->create([
+        'his_id' => 'ADM-5201',
+        'admitted_on' => '1405/07/01',
+        'admitted_at' => '09:30',
+        'physician' => 'Dr. Karimi',
+    ]);
+    DischargeStudy::forceCreate([
+        'hospital_id' => $this->hospital->id,
+        'patient_id' => $this->patient->id,
+        'admission_id' => $admission->id,
+        'bomi' => '1',
+    ]);
+
+    $this->actingAs($this->nurse)->getJson('/dashboard/patients/lookup?nationalID=0012345679')
+        ->assertOk()
+        ->assertJsonPath('patient.home_phone', '0351112233')
+        ->assertJsonPath('patient.emergency_phone', '09131112233')
+        ->assertJsonPath('patient.admissions.0.number', 'ADM-5201')
+        ->assertJsonPath('patient.admissions.0.admitted_on', '1405/07/01')
+        ->assertJsonPath('patient.admissions.0.admitted_at', '09:30')
+        ->assertJsonPath('patient.admissions.0.physician', 'Dr. Karimi')
+        ->assertJsonPath('patient.admissions.0.bomi', 'Local');
+
+    $this->nurse->revokePermissionTo('admission.view');
+    $this->actingAs($this->nurse)->getJson('/dashboard/patients/lookup?nationalID=0012345679')
+        ->assertOk()
+        ->assertJsonPath('patient.home_phone', null)
+        ->assertJsonPath('patient.emergency_phone', null)
+        ->assertJsonPath('patient.admissions', []);
+});
+
+test('New Study renders the hidden admission details bar and all 9 forms in a 3x3 grid', function () {
+    $html = $this->actingAs($this->nurse)->get('/dashboard')->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('id="admission-info-bar"')
+        ->toContain('lg:grid-cols-3');
+
+    $order = ['echo', 'angiography', 'angioplasty', 'rhc', 'peripheral', 'intervention', 'discharge', 'followup', 'eps'];
+    $lastPos = -1;
+    foreach ($order as $key) {
+        $pos = strpos($html, 'name="study" value="'.$key.'"');
+        expect($pos)->toBeInt()->toBeGreaterThan($lastPos);
+        $lastPos = $pos;
+    }
 });

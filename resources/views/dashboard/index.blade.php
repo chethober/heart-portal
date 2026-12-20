@@ -32,11 +32,35 @@
                 @include('clinical.partials.patient-fields', ['values' => $values])
             </div>
 
+            <div id="admission-info-bar" class="mt-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm" hidden>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                        <div class="text-xs font-medium text-gray-500">{{ __('Local / Non-local') }}</div>
+                        <div id="admission-info-bomi" class="mt-0.5 font-medium text-gray-900">—</div>
+                    </div>
+                    <div>
+                        <div class="text-xs font-medium text-gray-500">{{ __('Attending physician') }}</div>
+                        <div id="admission-info-physician" class="mt-0.5 font-medium text-gray-900">—</div>
+                    </div>
+                    <div>
+                        <div class="text-xs font-medium text-gray-500">{{ __('Other phone numbers') }}</div>
+                        <div id="admission-info-phones" class="mt-0.5 font-medium text-gray-900">—</div>
+                    </div>
+                    <div>
+                        <div class="text-xs font-medium text-gray-500">{{ __('Admission date') }}</div>
+                        <div id="admission-info-date" class="mt-0.5 font-medium text-gray-900">—</div>
+                    </div>
+                </div>
+            </div>
+
             <div class="mt-6 border-t border-gray-200 pt-5">
                 <h2 class="mb-3 text-lg font-semibold">{{ __('Start study') }}</h2>
-                <div class="flex max-w-md flex-col gap-3">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($studies as $key => $label)
-                        <button type="submit" name="study" value="{{ $key }}" class="ef-btn ef-btn-secondary" style="justify-content:space-between">{{ $label }} &rarr;</button>
+                        <button type="submit" name="study" value="{{ $key }}" class="ef-btn ef-btn-secondary flex min-h-[4.25rem] items-center justify-between rounded-lg px-4 py-3 text-start shadow-sm">
+                            <span class="font-medium">{{ $label }}</span>
+                            <span aria-hidden="true">&rarr;</span>
+                        </button>
                     @endforeach
                 </div>
             </div>

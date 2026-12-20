@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Clinical;
 
 use App\Http\Controllers\Controller;
 use App\Models\Admission;
+use App\Models\DischargeStudy;
 use App\Models\EchoStudy;
 use App\Models\Patient;
 use App\Models\Ward;
@@ -119,17 +120,42 @@ class PatientController extends Controller
         $patient = Patient::whereNationalId($nationalID)->first();
         Audit::record($patient ? 'patient.viewed' : 'patient.search_no_match', $patient);
 
+        $canViewAdmissions = Forms::allows($request->user(), 'admission', 'view');
+        $admissions = $patient && $canViewAdmissions
+            ? $patient->admissions()->with('wardRecord')->orderByDesc('admitted_on')->orderByDesc('id')->get()
+            : collect();
+
+        $bomiByAdmission = [];
+        if ($admissions->isNotEmpty()) {
+            $bomiLabels = ['1' => __('Local'), '2' => __('Non-local')];
+            DischargeStudy::query()
+                ->whereIn('admission_id', $admissions->pluck('id'))
+                ->whereIn('bomi', ['1', '2'])
+                ->orderByDesc('id')
+                ->get(['admission_id', 'bomi'])
+                ->each(function (DischargeStudy $study) use (&$bomiByAdmission, $bomiLabels): void {
+                    if ($study->admission_id !== null && ! isset($bomiByAdmission[$study->admission_id])) {
+                        $bomiByAdmission[$study->admission_id] = $bomiLabels[(string) $study->getAttribute('bomi')] ?? null;
+                    }
+                });
+        }
+
         return response()->json([
             'valid' => NationalId::isValid($nationalID),
             'patient' => $patient ? [
                 ...$patient->toFormArray(),
+                'home_phone' => $canViewAdmissions ? $patient->home_phone : null,
+                'emergency_phone' => $canViewAdmissions ? $patient->emergency_phone : null,
                 'url' => route('patients.show', $patient),
-                'admissions' => $patient->admissions()->with('wardRecord')->orderByDesc('admitted_on')->orderByDesc('id')->get()
-                    ->map(fn (Admission $admission) => [
-                        'id' => $admission->id,
-                        'number' => $admission->his_id,
-                        'label' => $admission->summary().($admission->isDischarged() ? ' (discharged '.$admission->discharged_on.')' : ''),
-                    ]),
+                'admissions' => $admissions->map(fn (Admission $admission) => [
+                    'id' => $admission->id,
+                    'number' => $admission->his_id,
+                    'label' => $admission->summary().($admission->isDischarged() ? ' (discharged '.$admission->discharged_on.')' : ''),
+                    'admitted_on' => $admission->admitted_on,
+                    'admitted_at' => $admission->admitted_at,
+                    'physician' => $admission->physician,
+                    'bomi' => $bomiByAdmission[$admission->id] ?? null,
+                ])->values(),
             ] : null,
         ]);
     }

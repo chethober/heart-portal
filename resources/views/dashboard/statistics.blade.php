@@ -8,7 +8,7 @@
     use App\Support\RegistryStatistics;
 
     // One colour per form, in the order of $totals.
-    $palette = ['#4f46e5', '#0891b2', '#16a34a', '#ca8a04', '#dc2626', '#9333ea', '#64748b'];
+    $palette = ['#4f46e5', '#0891b2', '#16a34a', '#ca8a04', '#dc2626', '#9333ea', '#64748b', '#0d9488', '#e11d48'];
     $colors = array_combine(array_column($totals, 'key'), array_slice($palette, 0, count($totals)));
     $monthTotals = array_map(fn (string $month) => array_sum(array_column($monthly['series'], $month)), $monthly['months']);
 @endphp
