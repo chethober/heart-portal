@@ -193,3 +193,58 @@ test('the echo form lays out indication, body size, valves and pericardium as as
         expect($html)->toContain('<select id="'.$name.'" name="'.$name.'" data-widget="dropdown">');
     }
 });
+
+test('echo report renders age, sex, indication and history as an opening sentence with bolder bordered summary', function () {
+    $response = $this->actingAs($this->tech)->postJson('/dashboard/studies', [
+        'first_name' => 'Ali',
+        'last_name' => 'Rezaei',
+        'nationalID' => '0012345679',
+        'dob' => '1351/01/01',
+        'gender' => 'Male',
+        'echo_date' => '1405/07/01',
+        'Echo_indication' => 'Other',
+        'other_Echo_indication' => 'dyspnea',
+        'History_diseases' => 'HTN, DM',
+    ])->assertCreated();
+
+    $id = $response->json('id');
+    $html = $this->actingAs($this->tech)->get("/dashboard/studies/{$id}")->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('A 54-year-old man referred to echocardiography due to dyspnea. The patient has a history of HTN, DM.')
+        ->toContain('border: 2px solid #0066cc;')
+        ->toContain('border-left: 6px solid #0066cc;')
+        ->toContain('-webkit-print-color-adjust: exact;');
+});
+
+test('echo report opening sentence degrades gracefully when age, sex, indication or history are missing', function () {
+    $withMissingAgeAndSex = $this->actingAs($this->tech)->postJson('/dashboard/studies', [
+        'first_name' => 'Sara',
+        'last_name' => 'Ahmadi',
+        'nationalID' => '0012345679',
+        'echo_date' => '1405/07/01',
+        'Echo_indication' => 'Other',
+        'other_Echo_indication' => 'palpitations',
+    ])->assertCreated()->json('id');
+
+    $html1 = $this->actingAs($this->tech)->get("/dashboard/studies/{$withMissingAgeAndSex}")->assertOk()->getContent();
+    expect($html1)
+        ->toContain('A patient referred to echocardiography due to palpitations.')
+        ->not->toContain('The patient has a history of')
+        ->not->toContain('year-old');
+
+    $withoutIndication = $this->actingAs($this->tech)->postJson('/dashboard/studies', [
+        'first_name' => 'Sara',
+        'last_name' => 'Ahmadi',
+        'nationalID' => '0012345679',
+        'dob' => '1365/03/02',
+        'gender' => 'Female',
+        'echo_date' => '1405/07/01',
+        'History_diseases' => 'Asthma',
+    ])->assertCreated()->json('id');
+
+    $html2 = $this->actingAs($this->tech)->get("/dashboard/studies/{$withoutIndication}")->assertOk()->getContent();
+    expect($html2)
+        ->toContain('The patient has a history of Asthma.')
+        ->not->toContain('referred to echocardiography due to');
+});

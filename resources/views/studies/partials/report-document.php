@@ -13,6 +13,7 @@ use App\Enums\StudyStatus;
 use App\Models\EchoStudy;
 use App\Models\EchoStudyVersion;
 use App\Models\Hospital;
+use App\Support\JalaliCalendar;
 use App\Support\JalaliDate;
 use App\Support\ReportHtml;
 use Illuminate\Support\Facades\Storage;
@@ -1709,8 +1710,24 @@ if (! function_exists('generateSummary')) {
             <div class="clinical-info-line">
                 <?php
                 $clinicalInfo = [];
-if (shouldDisplay($report['Echo_indication'])) {
-    $ind = getDisplayText(
+$birthDate = JalaliCalendar::toDate(isset($report['dob']) ? (string) $report['dob'] : null);
+$studyDate = JalaliCalendar::toDate(isset($report['echo_date']) ? (string) $report['echo_date'] : null)
+    ?? JalaliCalendar::toDate(JalaliCalendar::today());
+$patientAge = ($birthDate && $studyDate && $birthDate <= $studyDate)
+    ? (int) $birthDate->diffInYears($studyDate)
+    : null;
+
+$genderValue = strtolower(trim((string) ($report['gender'] ?? '')));
+$sexWord = match ($genderValue) {
+    'male' => 'man',
+    'female' => 'woman',
+    default => 'patient',
+};
+$subject = $patientAge !== null ? "A {$patientAge}-year-old {$sexWord}" : "A {$sexWord}";
+
+$indicationText = '';
+if (shouldDisplay($report['Echo_indication'] ?? null)) {
+    $indicationText = (string) getDisplayText(
         $report['Echo_indication'],
         'Echo_indication',
     );
@@ -1718,17 +1735,25 @@ if (shouldDisplay($report['Echo_indication'])) {
         $report['Echo_indication'] == 'Other' &&
         ! empty($report['other_Echo_indication'])
     ) {
-        $ind = $report['other_Echo_indication'];
+        $indicationText = (string) $report['other_Echo_indication'];
     }
-    $clinicalInfo[] =
-        '<span class="info-item"><span class="label">Indication:</span> '.
-        htmlspecialchars($ind).
-        '</span>';
+    $indicationText = trim($indicationText);
 }
-if (shouldDisplay($report['History_diseases'])) {
+
+$openingSentences = [];
+if ($indicationText !== '') {
+    $openingSentences[] = "{$subject} referred to echocardiography due to ".rtrim($indicationText, '.').'.';
+}
+if (shouldDisplay($report['History_diseases'] ?? null)) {
+    $historyText = trim((string) $report['History_diseases']);
+    if ($historyText !== '') {
+        $openingSentences[] = 'The patient has a history of '.rtrim($historyText, '.').'.';
+    }
+}
+if ($openingSentences !== []) {
     $clinicalInfo[] =
-        '<span class="info-item"><span class="label">History:</span> '.
-        htmlspecialchars($report['History_diseases']).
+        '<span class="info-item clinical-opening" style="flex-basis: 100%;">'.
+        htmlspecialchars(implode(' ', $openingSentences), ENT_QUOTES, 'UTF-8').
         '</span>';
 }
 

@@ -138,9 +138,15 @@
             padding: 16px;
             border-radius: 8px;
             margin-top: 10px;
-            border-left: 4px solid #0066cc;
-            border: 1px solid #e2e8f0;
-            border-left: 4px solid #0066cc;
+            border: 2px solid #0066cc;
+            border-left: 6px solid #0066cc;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .echo-report .report-summary .section-title {
+            font-size: 1.35em;
+            font-weight: 800;
         }
 
         .echo-report .header {
@@ -283,6 +289,12 @@
             .echo-report .report-summary {
                 padding: 10px !important;
                 margin-top: 0 !important;
+                border: 2px solid #0066cc !important;
+                border-left: 6px solid #0066cc !important;
+                background-color: #f8fafc !important;
+                font-weight: 600 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
                 page-break-inside: avoid;
                 break-inside: avoid;
             }
