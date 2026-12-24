@@ -11,6 +11,7 @@ use App\Models\EchoStudyVersion;
 use App\Models\Patient;
 use App\Services\EchoCalculations;
 use App\Support\Audit;
+use App\Support\EchoSummary;
 use App\Support\Forms;
 use App\Support\PatientRecords;
 use App\Support\StudyContext;
@@ -81,7 +82,7 @@ class EchoStudyController extends Controller
             'date' => $study->echo_date,
             'created_at' => $study->created_at,
             'status' => $study->status->value,
-            'summary' => (string) $study->getAttribute('summary'),
+            'summary' => EchoSummary::inline((string) $study->getAttribute('summary')),
             'url' => route('studies.show', $study),
         ]));
     }

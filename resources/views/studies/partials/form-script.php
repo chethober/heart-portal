@@ -1550,7 +1550,7 @@ $study ??= null;
         bullets.push(`• ${lvSizeText}`);
       }
 
-      // LVH - moved to its own bullet line (no parentheses)
+      // LVH - its own bullet (no parentheses)
       const lvHyp = resolved.lvHyp;
       const lvOtherHyp = getSummaryFieldVal('lv_other_hyper');
       const lvhText = (lvHyp === 'Others' || lvHyp === 'Other') && lvOtherHyp ? lvOtherHyp : lvHyp;
@@ -1857,7 +1857,7 @@ $study ??= null;
         bullets.push(`• ${finding}`);
       }
 
-      return bullets.join('\n');
+      return bullets.join(' ');
     }
 
     function applyAutoSummary(force = true) {

@@ -302,7 +302,7 @@ test('the discharge echo findings extract the summaries of the patient\'s echo s
     $studies = $this->actingAs($this->nurse)->getJson(route('studies.summaries', ['nationalID' => '0022222222']))->assertOk()->json('studies');
     expect(array_column($studies, 'id'))->toBe([$earlier->id, $later->id])
         ->and(array_column($studies, 'date'))->toBe(['1405/02/01', '1405/08/01'])
-        ->and($studies[1]['summary'])->toBe("• Moderate LV enlargement\n• EF: 35%")
+        ->and($studies[1]['summary'])->toBe('• Moderate LV enlargement • EF: 35%')
         ->and($studies[1]['url'])->toBe(route('studies.show', $later));
 
     $this->actingAs($this->nurse)->getJson(route('studies.summaries', ['nationalID' => '']))->assertStatus(422);
