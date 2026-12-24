@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- Echo report Summary: auto-generated bullets are written on one flowing line, and existing
+  line-by-line summaries render the same way on screen, live preview and print.
 - Right heart catheterization form: the Registration tab is gone (an imported registry code is kept
   and still printed), a new Indication tab offers a dropdown (evaluation before heart transplant,
   for cause of pulmonary hypertension, before valve surgery, or other, which reveals a text field

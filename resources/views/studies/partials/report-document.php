@@ -13,6 +13,7 @@ use App\Enums\StudyStatus;
 use App\Models\EchoStudy;
 use App\Models\EchoStudyVersion;
 use App\Models\Hospital;
+use App\Support\EchoSummary;
 use App\Support\JalaliCalendar;
 use App\Support\JalaliDate;
 use App\Support\ReportHtml;
@@ -2153,11 +2154,12 @@ for ($i = 0; $i < $rowsNeeded; $i++) {
                         <span><?= ! empty($section['allow_html']) ? ReportHtml::clean($section['content']) : htmlspecialchars($section['content']) ?></span>
                     </div>
                 <?php } ?>
-                <?php if (! empty(trim($report['summary'] ?? ''))) { ?>
+                <?php $summaryText = EchoSummary::inline($report['summary'] ?? ''); ?>
+                <?php if ($summaryText !== '') { ?>
                     <div class="summary-box">
                         <strong class="summary-box-label">Summary:</strong>
                         <span class="summary-box-text"><?= htmlspecialchars(
-                            trim($report['summary']),
+                            $summaryText,
                         ) ?></span>
                     </div>
                 <?php } ?>

@@ -158,7 +158,7 @@
         }
 
         .echo-report .summary-box-text {
-            white-space: pre-line;
+            white-space: normal;
         }
 
         .echo-report table.lab-table {

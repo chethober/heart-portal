@@ -260,7 +260,38 @@ test('echo form auto summary summarizes RWMA by territory name only and notes wh
         ->toContain('There is RWMA in ${formatTerritories(rwmaTerritories)}')
         ->toContain('There is no RWMA')
         ->toContain('Global hypokinesia, with RWMA in ${formatTerritories(rwmaTerritories)}')
+        ->toContain("return bullets.join(' ');")
+        ->not->toContain("return bullets.join('\\n');")
         ->not->toContain('territoryMap[t].push');
+});
+
+test('echo report summary writes bullets on one flowing line for screen, preview and print', function () {
+    $multiline = "• Moderate LV enlargement\n• EF: 35%\n• There is no RWMA";
+    $inline = '• Moderate LV enlargement • EF: 35% • There is no RWMA';
+
+    $id = $this->actingAs($this->tech)->postJson('/dashboard/studies', [
+        ...echoPayload(),
+        'summary' => $multiline,
+    ])->assertCreated()->json('id');
+
+    $html = $this->actingAs($this->tech)->get("/dashboard/studies/{$id}")->assertOk()->getContent();
+    $summaryBoxPos = strpos($html, '<div class="summary-box">');
+    $summaryEndPos = strpos($html, '</div>', $summaryBoxPos ?: 0);
+    $summaryHtml = substr($html, $summaryBoxPos, $summaryEndPos - $summaryBoxPos);
+
+    expect($html)
+        ->toContain('white-space: normal;')
+        ->not->toContain('white-space: pre-line;')
+        ->and($summaryHtml)
+        ->toContain($inline)
+        ->not->toContain("• Moderate LV enlargement\n")
+        ->not->toContain("• EF: 35%\n");
+
+    $this->actingAs($this->tech)
+        ->post('/dashboard/studies/preview', [...echoPayload(), 'summary' => $multiline])
+        ->assertOk()
+        ->assertSee($inline, false)
+        ->assertDontSee("• Moderate LV enlargement\n", false);
 });
 
 test('echo report opening sentence degrades gracefully when age, sex, indication or history are missing', function () {
