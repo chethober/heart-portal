@@ -95,7 +95,7 @@
     "Help Center": "Hilfecenter",
     "Help center": "Hilfecenter",
     "Help topics": "Hilfethemen",
-    "Hospital": "Klinik",
+    "Hospital": "Krankenhaus",
     "Hospital admin": "Klinik-Administrator",
     "Hospital admins can review who logged in, which patients were looked up, and which reports were viewed, edited, signed, amended or deleted, with the exact fields that changed. Entries can be filtered by action, user and date and can never be edited or deleted.": "Klinik-Administratoren sehen, wer sich angemeldet hat, welche Patienten aufgerufen wurden und welche Befunde angezeigt, bearbeitet, signiert, geändert oder gelöscht wurden – einschließlich der genau geänderten Felder. Einträge lassen sich nach Aktion, Benutzer und Datum filtern und können niemals bearbeitet oder gelöscht werden.",
     "Hospital name": "Name der Klinik",
@@ -763,5 +763,15 @@
     "Non-local": "Auswärtig",
     "Local / Non-local": "Lokal / Auswärtig",
     "Other phone numbers": "Weitere Telefonnummern",
-    "Admission date": "Aufnahmedatum"
+    "Admission date": "Aufnahmedatum",
+    "Hospital profile": "Krankenhausprofil",
+    "Hospital profile updated.": "Krankenhausprofil aktualisiert.",
+    "Update your hospital's details and report logos.": "Aktualisieren Sie die Angaben und Berichtslogos Ihres Krankenhauses.",
+    "Hospital logo": "Krankenhauslogo",
+    "Remove logo": "Logo entfernen",
+    "PNG, JPG or WebP, up to 2 MB. Shown on reports and in the header.": "PNG, JPG oder WebP, bis zu 2 MB. Wird auf Berichten und in der Kopfzeile angezeigt.",
+    "Secondary logo": "Zweites Logo",
+    "Remove secondary logo": "Zweites Logo entfernen",
+    "Optional logo shown on the opposite side of report headers.": "Optionales Logo auf der gegenüberliegenden Seite der Berichtskopfzeile.",
+    "Test": "Test"
 }

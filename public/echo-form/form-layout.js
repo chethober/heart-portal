@@ -181,6 +181,19 @@
         new MutationObserver(schedule).observe(app, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] });
         new ResizeObserver(schedule).observe(app);
         app.addEventListener('toggle', schedule, true);
+
+        const markReady = () => {
+            window.__echoFormLayoutReady = true;
+            window.dispatchEvent(new CustomEvent('echo:form-layout-ready'));
+        };
+        if (window.__echoChoiceInputsReady) {
+            markReady();
+        } else {
+            window.addEventListener('echo:choice-inputs-ready', () => {
+                layout(app);
+                markReady();
+            }, { once: true });
+        }
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

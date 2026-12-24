@@ -763,5 +763,15 @@
     "Non-local": "Yerel olmayan",
     "Local / Non-local": "Yerel / Yerel olmayan",
     "Other phone numbers": "Diğer telefon numaraları",
-    "Admission date": "Yatış tarihi"
+    "Admission date": "Yatış tarihi",
+    "Hospital profile": "Hastane profili",
+    "Hospital profile updated.": "Hastane profili güncellendi.",
+    "Update your hospital's details and report logos.": "Hastanenizin bilgilerini ve rapor logolarını güncelleyin.",
+    "Hospital logo": "Hastane logosu",
+    "Remove logo": "Logoyu kaldır",
+    "PNG, JPG or WebP, up to 2 MB. Shown on reports and in the header.": "PNG, JPG veya WebP, en fazla 2 MB. Raporlarda ve üst bilgide gösterilir.",
+    "Secondary logo": "İkincil logo",
+    "Remove secondary logo": "İkincil logoyu kaldır",
+    "Optional logo shown on the opposite side of report headers.": "Rapor başlıklarının karşı tarafında gösterilen isteğe bağlı logo.",
+    "Test": "Test"
 }

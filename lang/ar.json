@@ -763,5 +763,15 @@
     "Non-local": "غير محلي",
     "Local / Non-local": "محلي / غير محلي",
     "Other phone numbers": "أرقام هواتف أخرى",
-    "Admission date": "تاريخ التنويم"
+    "Admission date": "تاريخ التنويم",
+    "Hospital profile": "ملف المستشفى",
+    "Hospital profile updated.": "تم تحديث ملف المستشفى.",
+    "Update your hospital's details and report logos.": "حدّث بيانات المستشفى وشعارات التقارير.",
+    "Hospital logo": "شعار المستشفى",
+    "Remove logo": "إزالة الشعار",
+    "PNG, JPG or WebP, up to 2 MB. Shown on reports and in the header.": "PNG أو JPG أو WebP حتى 2 ميجابايت. يظهر في التقارير والترويسة.",
+    "Secondary logo": "الشعار الثانوي",
+    "Remove secondary logo": "إزالة الشعار الثانوي",
+    "Optional logo shown on the opposite side of report headers.": "شعار اختياري يظهر على الجانب المقابل في ترويسة التقارير.",
+    "Test": "الفحص"
 }

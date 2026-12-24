@@ -31,14 +31,18 @@
             <span>{{ $field['label'] }}</span>
         </label>
     @else
-        <label for="f-{{ $name }}">{{ $field['label'] }}</label>
+        @if ($hideLabel ?? false)
+            <span class="field-label-spacer" aria-hidden="true">&nbsp;</span>
+        @else
+            <label for="f-{{ $name }}">{{ $field['label'] }}</label>
+        @endif
         @switch($field['type'])
             @case('choice')
                 @if (($field['widget'] ?? null) === 'combine')
                     @include('procedures.partials.combine-field')
                     @break
                 @endif
-                <select id="f-{{ $name }}" name="{{ $name }}" {!! $model($name) !!} @if (($field['widget'] ?? null) === 'dropdown') data-widget="dropdown" @endif>
+                <select id="f-{{ $name }}" name="{{ $name }}" {!! $model($name) !!} @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif @if (($field['widget'] ?? null) === 'dropdown') data-widget="dropdown" @endif>
                     <option value=""></option>
                     @foreach ($field['options'] as $code => $label)
                         <option value="{{ $code }}" @selected((string) $value($name) === (string) $code)>{{ $label }}</option>
@@ -57,16 +61,16 @@
                 @if ($sources !== [])
                     @include('procedures.partials.procedure-extract', ['sources' => $sources])
                 @endif
-                <textarea id="f-{{ $name }}" name="{{ $name }}" style="min-height: 60px">{{ $value($name) }}</textarea>
+                <textarea id="f-{{ $name }}" name="{{ $name }}" @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif style="min-height: 60px">{{ $value($name) }}</textarea>
                 @break
             @case('number')
-                <input id="f-{{ $name }}" type="number" step="any" name="{{ $name }}" value="{{ $value($name) }}" {!! $model($name) !!}>
+                <input id="f-{{ $name }}" type="number" step="any" name="{{ $name }}" value="{{ $value($name) }}" @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif {!! $model($name) !!}>
                 @break
             @case('date')
-                <input id="f-{{ $name }}" type="text" name="{{ $name }}" value="{{ $value($name) }}" placeholder="1405/01/01" class="no-voice" data-jalali {!! $model($name) !!}>
+                <input id="f-{{ $name }}" type="text" name="{{ $name }}" value="{{ $value($name) }}" placeholder="1405/01/01" class="no-voice" data-jalali @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif {!! $model($name) !!}>
                 @break
             @case('time')
-                <input id="f-{{ $name }}" type="text" name="{{ $name }}" value="{{ $value($name) }}" placeholder="HH:MM" class="no-voice" {!! $model($name) !!}>
+                <input id="f-{{ $name }}" type="text" name="{{ $name }}" value="{{ $value($name) }}" placeholder="HH:MM" class="no-voice" @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif {!! $model($name) !!}>
                 @break
             @default
                 @if (($field['widget'] ?? null) === 'dimensions')
@@ -77,7 +81,7 @@
                         <input type="text" x-model="b" x-on:input="sync()" placeholder="18" class="no-voice" aria-label="{{ $field['label'] }} (2)">
                     </div>
                 @else
-                    <input id="f-{{ $name }}" type="text" name="{{ $name }}" value="{{ $value($name) }}" {!! $model($name) !!}>
+                    <input id="f-{{ $name }}" type="text" name="{{ $name }}" value="{{ $value($name) }}" @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif {!! $model($name) !!}>
                 @endif
         @endswitch
     @endif

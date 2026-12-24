@@ -16,7 +16,6 @@ use App\Models\Hospital;
 use App\Support\JalaliCalendar;
 use App\Support\JalaliDate;
 use App\Support\ReportHtml;
-use Illuminate\Support\Facades\Storage;
 
 $study ??= null;
 $version ??= null;
@@ -1669,12 +1668,12 @@ if (! function_exists('generateSummary')) {
         <div style="border:2px solid #c53030;color:#c53030;font-weight:700;text-align:center;padding:6px;margin-bottom:10px;letter-spacing:2px">DRAFT — NOT SIGNED</div>
         <?php } ?>
         <div class="header" style="position: relative; padding: 15px 0 5px; display: flex; align-items: center; justify-content: space-between;">
-            <?php if (! empty($hospital->settings['secondary_logo_path'])) { ?>
-            <img src="<?= e(Storage::disk('public')->url($hospital->settings['secondary_logo_path'])) ?>" alt="" class="header-logo">
+            <?php if ($secondaryLogoUrl = $hospital->secondaryLogoUrl()) { ?>
+            <img src="<?= e($secondaryLogoUrl) ?>" alt="" class="header-logo">
             <?php } else { ?><span class="header-logo" aria-hidden="true"></span><?php } ?>
             <h1 lang="fa" style="margin: 0; padding: 0 20px; line-height: 1.2; flex-grow: 1; text-align: center;"><?= e($hospital->name) ?> - گزارش اکوکاردیوگرافی</h1>
-            <?php if ($hospital->logo_path) { ?>
-            <img src="<?= e(Storage::disk('public')->url($hospital->logo_path)) ?>" alt="<?= e($hospital->name) ?>" class="header-logo">
+            <?php if ($logoUrl = $hospital->logoUrl()) { ?>
+            <img src="<?= e($logoUrl) ?>" alt="<?= e($hospital->name) ?>" class="header-logo">
             <?php } else { ?><span class="header-logo" aria-hidden="true"></span><?php } ?>
         </div>
 
@@ -2143,35 +2142,33 @@ for ($i = 0; $i < $rowsNeeded; $i++) {
         </div>
 
         <div class="section">
-            <div class="report-summary">
-                <?php $summarySections = generateSummary($report); ?>
-                <div class="section-title">Report Summary</div>
-                <div style="line-height: 1.8; direction: ltr; text-align: left;">
-                    <?php foreach ($summarySections as $section) { ?>
-                        <div style="margin-bottom: 8px;">
-                            <strong><?= htmlspecialchars(
-                                $section['title'],
-                            ) ?>:</strong>
-                            <span><?= ! empty($section['allow_html']) ? ReportHtml::clean($section['content']) : htmlspecialchars($section['content']) ?></span>
-                        </div>
-                    <?php } ?>
-                    <?php if (! empty(trim($report['summary'] ?? ''))) { ?>
-                        <div style="margin-bottom: 8px;">
-                            <strong>Summary:</strong>
-                            <span><?= htmlspecialchars(
-                                trim($report['summary']),
-                            ) ?></span>
-                        </div>
-                    <?php } ?>
-                    <?php if (! empty(trim($report['recommendation'] ?? ''))) { ?>
-                        <div style="margin-bottom: 8px;">
-                            <strong>Recommendation:</strong>
-                            <span><?= htmlspecialchars(
-                                trim($report['recommendation']),
-                            ) ?></span>
-                        </div>
-                    <?php } ?>
-                </div>
+            <?php $summarySections = generateSummary($report); ?>
+            <div class="section-title">Report Summary</div>
+            <div style="line-height: 1.8; direction: ltr; text-align: left;">
+                <?php foreach ($summarySections as $section) { ?>
+                    <div style="margin-bottom: 8px;">
+                        <strong><?= htmlspecialchars(
+                            $section['title'],
+                        ) ?>:</strong>
+                        <span><?= ! empty($section['allow_html']) ? ReportHtml::clean($section['content']) : htmlspecialchars($section['content']) ?></span>
+                    </div>
+                <?php } ?>
+                <?php if (! empty(trim($report['summary'] ?? ''))) { ?>
+                    <div class="summary-box">
+                        <strong class="summary-box-label">Summary:</strong>
+                        <span class="summary-box-text"><?= htmlspecialchars(
+                            trim($report['summary']),
+                        ) ?></span>
+                    </div>
+                <?php } ?>
+                <?php if (! empty(trim($report['recommendation'] ?? ''))) { ?>
+                    <div style="margin-bottom: 8px;">
+                        <strong>Recommendation:</strong>
+                        <span><?= htmlspecialchars(
+                            trim($report['recommendation']),
+                        ) ?></span>
+                    </div>
+                <?php } ?>
             </div>
         </div>
         <?php if ($signer) { ?>

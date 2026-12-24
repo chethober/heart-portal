@@ -48,6 +48,7 @@ final class NavigationLinks
             $links[] = self::link(__('Staff'), 'staff.*', Invitation::pending()->count());
         }
         if ($user->can('hospital.settings')) {
+            $links[] = self::link(__('Hospital'), ['hospital.edit', 'hospital.update']);
             $links[] = self::link(__('Wards'), 'wards.*');
         }
         if ($user->can('audit.view')) {

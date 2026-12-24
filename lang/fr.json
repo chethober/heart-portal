@@ -95,7 +95,7 @@
     "Help Center": "Centre d'aide",
     "Help center": "Centre d'aide",
     "Help topics": "Rubriques d'aide",
-    "Hospital": "Établissement",
+    "Hospital": "Hôpital",
     "Hospital admin": "Administrateur d'établissement",
     "Hospital admins can review who logged in, which patients were looked up, and which reports were viewed, edited, signed, amended or deleted, with the exact fields that changed. Entries can be filtered by action, user and date and can never be edited or deleted.": "Les administrateurs d'établissement peuvent voir qui s'est connecté, quels patients ont été consultés et quels comptes rendus ont été affichés, modifiés, signés, amendés ou supprimés, avec les champs exacts qui ont changé. Les entrées peuvent être filtrées par action, utilisateur et date, et ne peuvent jamais être modifiées ni supprimées.",
     "Hospital name": "Nom de l'établissement",
@@ -763,5 +763,15 @@
     "Non-local": "Non local",
     "Local / Non-local": "Local / Non local",
     "Other phone numbers": "Autres numéros de téléphone",
-    "Admission date": "Date d’admission"
+    "Admission date": "Date d’admission",
+    "Hospital profile": "Profil de l'hôpital",
+    "Hospital profile updated.": "Profil de l'hôpital mis à jour.",
+    "Update your hospital's details and report logos.": "Mettez à jour les informations de l'hôpital et les logos des rapports.",
+    "Hospital logo": "Logo de l'hôpital",
+    "Remove logo": "Supprimer le logo",
+    "PNG, JPG or WebP, up to 2 MB. Shown on reports and in the header.": "PNG, JPG ou WebP, jusqu'à 2 Mo. Affiché sur les rapports et dans l'en-tête.",
+    "Secondary logo": "Logo secondaire",
+    "Remove secondary logo": "Supprimer le logo secondaire",
+    "Optional logo shown on the opposite side of report headers.": "Logo facultatif affiché de l'autre côté de l'en-tête des rapports.",
+    "Test": "Analyse"
 }

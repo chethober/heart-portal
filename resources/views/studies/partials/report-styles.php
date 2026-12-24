@@ -135,18 +135,56 @@
 
         .echo-report .report-summary {
             background-color: #f8fafc;
-            padding: 16px;
+            padding: 14px;
             border-radius: 8px;
             margin-top: 10px;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #0066cc;
+        }
+
+        .echo-report .summary-box {
+            background-color: #f8fafc;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin: 12px 0;
             border: 2px solid #0066cc;
             border-left: 6px solid #0066cc;
-            font-weight: 600;
+            font-weight: 700;
             color: #0f172a;
         }
 
-        .echo-report .report-summary .section-title {
-            font-size: 1.35em;
+        .echo-report .summary-box-label {
             font-weight: 800;
+        }
+
+        .echo-report .summary-box-text {
+            white-space: pre-line;
+        }
+
+        .echo-report table.lab-table {
+            border: 1px solid #cbd5e1;
+            font-size: 12.5px;
+        }
+
+        .echo-report table.lab-table thead {
+            display: table-header-group;
+        }
+
+        .echo-report table.lab-table tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        .echo-report table.lab-table th,
+        .echo-report table.lab-table td {
+            border: 1px solid #cbd5e1;
+            padding: 5px 8px;
+        }
+
+        .echo-report table.lab-table th {
+            background-color: #f8fafc;
+            font-weight: 700;
+            text-align: start;
         }
 
         .echo-report .header {
@@ -289,14 +327,25 @@
             .echo-report .report-summary {
                 padding: 10px !important;
                 margin-top: 0 !important;
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            .echo-report .summary-box {
+                padding: 8px 12px !important;
+                margin: 8px 0 !important;
                 border: 2px solid #0066cc !important;
                 border-left: 6px solid #0066cc !important;
                 background-color: #f8fafc !important;
-                font-weight: 600 !important;
+                font-weight: 700 !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
                 page-break-inside: avoid;
                 break-inside: avoid;
+            }
+            .echo-report table.lab-table th {
+                background-color: #f8fafc !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
             }
             .echo-report .section {
                 margin-bottom: 8px !important;

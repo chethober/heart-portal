@@ -71,7 +71,7 @@ abstract class ProcedureReport
     private array $reported = [];
 
     /**
-     * @var list<array{title: string|null, lines: list<array{label: string|null, text: string}>, table?: list<list<string>>}>|null
+     * @var list<array{title: string|null, lines: list<array{label: string|null, text: string, table?: list<list<string>>}>, table?: list<list<string>>}>|null
      */
     private ?array $sections = null;
 
@@ -148,12 +148,12 @@ abstract class ProcedureReport
     }
 
     /**
-     * @return list<array{title: string|null, lines: list<array{label: string|null, text: string}>, table?: list<list<string>>}>
+     * @return list<array{title: string|null, lines: list<array{label: string|null, text: string, table?: list<list<string>>}|null>, table?: list<list<string>>}>
      */
     abstract protected function build(): array;
 
     /**
-     * @return list<array{title: string|null, lines: list<array{label: string|null, text: string}>, table?: list<list<string>>}>
+     * @return list<array{title: string|null, lines: list<array{label: string|null, text: string, table?: list<list<string>>}>, table?: list<list<string>>}>
      */
     final public function sections(): array
     {
@@ -383,18 +383,37 @@ abstract class ProcedureReport
     }
 
     /**
-     * @param  list<array{label: string|null, text: string}|null>  $lines
+     * @param  list<array{label: string|null, text: string, table?: list<list<string>>}|null>  $lines
      * @param  list<list<string>>  $table  Rows of a table printed above the lines; the first row is the header.
-     * @return array{title: string|null, lines: list<array{label: string|null, text: string}>, table?: list<list<string>>}
+     * @return array{title: string|null, lines: list<array{label: string|null, text: string, table?: list<list<string>>}>, table?: list<list<string>>}
      */
     protected static function section(?string $title, array $lines, array $table = []): array
     {
-        $section = ['title' => $title, 'lines' => array_values(array_filter($lines, fn (?array $line) => $line !== null && trim($line['text']) !== ''))];
+        $section = ['title' => $title, 'lines' => array_values(array_filter($lines, fn (?array $line) => $line !== null && (trim($line['text']) !== '' || ! empty($line['table']))))];
 
         // Empty rows are dropped; a table with only its header row has nothing to show.
         $rows = array_values(array_filter(array_slice($table, 1), fn (array $row) => implode('', $row) !== ''));
 
         return $rows !== [] ? [...$section, 'table' => [$table[0], ...$rows]] : $section;
+    }
+
+    /**
+     * A labelled table line inside a section, with optional trailing note text.
+     * Empty rows are dropped; if no rows remain, falls back to a plain line for $text (or null).
+     *
+     * @param  list<list<string>>  $table
+     * @return array{label: string|null, text: string, table?: list<list<string>>}|null
+     */
+    protected static function tableLine(?string $label, array $table, ?string $text = null): ?array
+    {
+        $rows = array_values(array_filter(array_slice($table, 1), fn (array $row) => implode('', $row) !== ''));
+        $note = trim($text ?? '');
+
+        if ($rows === []) {
+            return self::line($label, $note);
+        }
+
+        return ['label' => $label, 'text' => $note, 'table' => [$table[0], ...$rows]];
     }
 
     /**
@@ -458,7 +477,7 @@ abstract class ProcedureReport
     }
 
     /**
-     * "a 55-year-old male" / "۵۵ ساله، مرد" style description, or null when unknown.
+     * "a 55-year-old male" / "مرد 55 ساله" style description, or null when unknown.
      */
     protected function ageAndGender(): ?string
     {
@@ -466,7 +485,7 @@ abstract class ProcedureReport
         $gender = $this->gender();
 
         if ($this->language() === 'fa') {
-            return $this->join([$age !== null ? "{$age} ساله" : null, $gender], ' ') ?: null;
+            return $this->join([$gender, $age !== null ? "{$age} ساله" : null], ' ') ?: null;
         }
 
         if ($age === null && $gender === null) {

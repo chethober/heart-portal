@@ -118,6 +118,18 @@ test('the lookup payload includes admission details and bomi from the latest dis
         ->assertJsonPath('patient.admissions', []);
 });
 
+test('the lookup payload returns null bomi when an admission has no discharge bomi recorded', function () {
+    Admission::factory()->for($this->patient)->create([
+        'his_id' => 'ADM-5202',
+        'admitted_on' => '1405/07/02',
+    ]);
+
+    $this->actingAs($this->nurse)->getJson('/dashboard/patients/lookup?nationalID=0012345679')
+        ->assertOk()
+        ->assertJsonPath('patient.admissions.0.number', 'ADM-5202')
+        ->assertJsonPath('patient.admissions.0.bomi', null);
+});
+
 test('New Study renders the hidden admission details bar and all 9 forms in a 3x3 grid', function () {
     $html = $this->actingAs($this->nurse)->get('/dashboard')->assertOk()->getContent();
 

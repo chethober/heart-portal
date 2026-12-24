@@ -57,6 +57,9 @@
 
         <header class="mb-6 border-b border-gray-200 pb-4">
             <div class="flex flex-wrap items-start gap-4">
+                @if ($logoUrl = $prescription->hospital->logoUrl())
+                    <img src="{{ $logoUrl }}" alt="{{ $prescription->hospital->name }}" class="h-12 w-auto max-w-[120px] object-contain">
+                @endif
                 <div>
                     <p class="text-sm text-gray-500">{{ $prescription->hospital->name }}</p>
                     <h1 class="text-2xl font-semibold">{{ $prescription->discharge_study_id ? 'Discharge Prescription' : 'Prescription' }}</h1>

@@ -23,10 +23,10 @@
             $revealed = $hasErrors || ! in_array((string) $value($revealAfter), ['', '0'], true);
         @endphp
         <div class="row" style="margin-bottom: 0" x-show="{{ $hasErrors ? 'true || ' : '' }}! ['', '0'].includes(v['{{ $revealAfter }}'] ?? '')" {{ $revealed ? '' : 'x-cloak' }}>
-            @include('procedures.partials.group-run', ['items' => $run, 'headings' => true])
+            @include('procedures.partials.group-run', ['items' => $run, 'headings' => true, 'disclosureTitle' => $disclosureTitle ?? null])
         </div>
     @elseif ($disclosure === null)
-        @include('procedures.partials.group-run', ['items' => $run, 'headings' => true])
+        @include('procedures.partials.group-run', ['items' => $run, 'headings' => true, 'disclosureTitle' => $disclosureTitle ?? null])
     @else
         @php $hasErrors = $run->contains(fn (array $item) => collect($item['fields'])->keys()->contains(fn ($name) => $errors->has($name))); @endphp
         <div class="disclosure-part" x-data="{ open: @js($hasErrors), set: 0, recount() { this.set = Array.from(this.$refs.panel.querySelectorAll('select[name], input[name]')).filter((el) => el.type === 'checkbox' ? el.checked : el.value !== '').length } }"
@@ -35,7 +35,7 @@
                 <span>{{ $disclosure }} <span class="disclosure-count" x-show="set > 0" x-cloak x-text="'(' + set + ')'"></span></span>
             </button>
             <div class="row" x-ref="panel" x-show="open" @unless ($hasErrors) x-cloak @endunless>
-                @include('procedures.partials.group-run', ['items' => $run, 'headings' => false])
+                @include('procedures.partials.group-run', ['items' => $run, 'headings' => false, 'disclosureTitle' => $disclosure])
             </div>
         </div>
     @endif

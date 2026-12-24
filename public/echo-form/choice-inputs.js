@@ -217,6 +217,8 @@
                 label._choiceBound = true;
                 label.addEventListener('click', (event) => { event.preventDefault(); select._choice?.ui.querySelector('button:not(:disabled)')?.focus(); });
             }
+        } else if (select.getAttribute('aria-label')) {
+            ui.setAttribute('aria-label', select.getAttribute('aria-label'));
         }
 
         const paint = type === 'dropdown' ? buildDropdown(select, ui) : buildButtons(select, ui, type);
@@ -272,6 +274,8 @@
         document.addEventListener('click', (event) => {
             document.querySelectorAll('.cx-dropdown.is-open').forEach((ui) => { if (! ui.contains(event.target)) ui._close(); });
         });
+        window.__echoChoiceInputsReady = true;
+        window.dispatchEvent(new CustomEvent('echo:choice-inputs-ready'));
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

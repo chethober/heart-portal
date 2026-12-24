@@ -763,5 +763,15 @@
     "Non-local": "غیر بومی",
     "Local / Non-local": "بومی / غیر بومی",
     "Other phone numbers": "شماره تماس‌های دیگر",
-    "Admission date": "تاریخ ادمیشن"
+    "Admission date": "تاریخ ادمیشن",
+    "Hospital profile": "پروفایل بیمارستان",
+    "Hospital profile updated.": "پروفایل بیمارستان به‌روزرسانی شد.",
+    "Update your hospital's details and report logos.": "مشخصات بیمارستان و لوگوهای گزارش‌ها را ویرایش کنید.",
+    "Hospital logo": "لوگوی بیمارستان",
+    "Remove logo": "حذف لوگو",
+    "PNG, JPG or WebP, up to 2 MB. Shown on reports and in the header.": "PNG، JPG یا WebP، حداکثر ۲ مگابایت. در گزارش‌ها و سربرگ نمایش داده می‌شود.",
+    "Secondary logo": "لوگوی دوم",
+    "Remove secondary logo": "حذف لوگوی دوم",
+    "Optional logo shown on the opposite side of report headers.": "لوگوی اختیاری که در سمت مقابل سربرگ گزارش‌ها نمایش داده می‌شود.",
+    "Test": "آزمایش"
 }

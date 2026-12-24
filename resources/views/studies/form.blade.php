@@ -14,14 +14,17 @@
 <x-dashboard-layout :title="$title">
     <link rel="stylesheet" href="/echo-form/persianDatepicker/css/persianDatepicker-default.css">
     <link rel="stylesheet" href="/echo-form/voice-input.css">
-    <script src="/echo-form/persianDatepicker/js/jquery-1.10.1.min.js"></script>
-    <script src="/echo-form/persianDatepicker/js/persianDatepicker.min.js"></script>
-    <script src="/echo-form/voice-input.js" defer></script>
+    <link rel="preload" href="/echo-form/choice-inputs.js" as="script">
+    <link rel="preload" href="/echo-form/form-layout.js" as="script">
+    <script src="/echo-form/persianDatepicker/js/jquery-1.10.1.min.js" defer></script>
+    <script src="/echo-form/persianDatepicker/js/persianDatepicker.min.js" defer></script>
     <script src="/echo-form/choice-inputs.js" defer></script>
     <script src="/echo-form/form-layout.js" defer></script>
+    <script src="/echo-form/voice-input.js" defer></script>
     @include('studies.partials.form-styles')
 
-    <div id="echo-app" dir="ltr" lang="en">
+    <style>#echo-app.is-initializing { visibility: hidden; }</style>
+    <div id="echo-app" class="is-initializing" dir="ltr" lang="en">
     <div id="app-layout">
     <div id="form-container">
       @unless ($editing)

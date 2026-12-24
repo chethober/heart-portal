@@ -10,6 +10,7 @@ use App\Http\Controllers\Clinical\ProcedureStudyController;
 use App\Http\Controllers\Clinical\WardController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HospitalPendingController;
+use App\Http\Controllers\HospitalProfileController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegistryExportController;
@@ -108,6 +109,14 @@ Route::prefix('dashboard')->group(function () {
                     Route::put('/patients/{patient}/admissions/{admission}', [AdmissionController::class, 'update'])->name('admissions.update');
                     Route::post('/patients/{patient}/admissions/{admission}/discharge', [AdmissionController::class, 'discharge'])->name('admissions.discharge');
                 });
+            });
+            Route::get('/hospitals/{hospital}/logo/{slot}', [HospitalProfileController::class, 'logo'])
+                ->whereNumber('hospital')
+                ->whereIn('slot', ['primary', 'secondary'])
+                ->name('hospitals.logo');
+            Route::middleware('permission:hospital.settings')->group(function () {
+                Route::get('/hospital', [HospitalProfileController::class, 'edit'])->name('hospital.edit');
+                Route::patch('/hospital', [HospitalProfileController::class, 'update'])->name('hospital.update');
             });
             Route::middleware('permission:hospital.settings')->prefix('wards')->name('wards.')->group(function () {
                 Route::get('/', [WardController::class, 'index'])->name('index');

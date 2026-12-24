@@ -194,7 +194,7 @@ test('the echo form lays out indication, body size, valves and pericardium as as
     }
 });
 
-test('echo report renders age, sex, indication and history as an opening sentence with bolder bordered summary', function () {
+test('echo report renders age, sex, indication and history as an opening sentence with bolder bordered summary box only', function () {
     $response = $this->actingAs($this->tech)->postJson('/dashboard/studies', [
         'first_name' => 'Ali',
         'last_name' => 'Rezaei',
@@ -205,16 +205,62 @@ test('echo report renders age, sex, indication and history as an opening sentenc
         'Echo_indication' => 'Other',
         'other_Echo_indication' => 'dyspnea',
         'History_diseases' => 'HTN, DM',
+        'lv_size' => 'Normal LV size',
+        'summary' => 'Normal left ventricular systolic function.',
+        'recommendation' => 'Routine follow-up.',
     ])->assertCreated();
 
     $id = $response->json('id');
     $html = $this->actingAs($this->tech)->get("/dashboard/studies/{$id}")->assertOk()->getContent();
 
+    $lvPos = strpos($html, 'Left Ventricle (LV):');
+    $summaryBoxPos = strpos($html, '<div class="summary-box">');
+    $summaryEndPos = strpos($html, '</div>', $summaryBoxPos ?: 0);
+    $recPos = strpos($html, 'Recommendation:');
+
     expect($html)
         ->toContain('A 54-year-old man referred to echocardiography due to dyspnea. The patient has a history of HTN, DM.')
         ->toContain('border: 2px solid #0066cc;')
         ->toContain('border-left: 6px solid #0066cc;')
-        ->toContain('-webkit-print-color-adjust: exact;');
+        ->toContain('-webkit-print-color-adjust: exact;')
+        ->not->toContain('<div class="report-summary">')
+        ->and($lvPos)->toBeInt()->toBeLessThan($summaryBoxPos)
+        ->and($summaryBoxPos)->toBeInt()->toBeLessThan($summaryEndPos)
+        ->and($summaryEndPos)->toBeLessThan($recPos)
+        ->and(substr($html, $summaryBoxPos, $summaryEndPos - $summaryBoxPos))
+        ->toContain('Summary:')
+        ->toContain('Normal left ventricular systolic function.')
+        ->not->toContain('Left Ventricle (LV):')
+        ->not->toContain('Recommendation:');
+});
+
+test('echo report omits summary box when summary text is empty', function () {
+    $id = $this->actingAs($this->tech)->postJson('/dashboard/studies', [
+        'first_name' => 'Ali',
+        'last_name' => 'Rezaei',
+        'nationalID' => '0012345679',
+        'dob' => '1351/01/01',
+        'gender' => 'Male',
+        'echo_date' => '1405/07/01',
+        'lv_size' => 'Normal LV size',
+    ])->assertCreated()->json('id');
+
+    $html = $this->actingAs($this->tech)->get("/dashboard/studies/{$id}")->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('Report Summary')
+        ->not->toContain('<div class="summary-box">')
+        ->not->toContain('<div class="report-summary">');
+});
+
+test('echo form auto summary summarizes RWMA by territory name only and notes when absent', function () {
+    $html = $this->actingAs($this->tech)->get(startStudyUrl($this->tech))->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('There is RWMA in ${formatTerritories(rwmaTerritories)}')
+        ->toContain('There is no RWMA')
+        ->toContain('Global hypokinesia, with RWMA in ${formatTerritories(rwmaTerritories)}')
+        ->not->toContain('territoryMap[t].push');
 });
 
 test('echo report opening sentence degrades gracefully when age, sex, indication or history are missing', function () {
