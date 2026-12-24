@@ -25,9 +25,10 @@ dataset('procedures', array_keys(Procedures::MODELS));
  */
 function procedurePayload(string $procedure): array
 {
-    $fields = collect(Procedures::fields($procedure))->reject(fn (array $field) => isset($field['show_if']));
+    $fields = collect(Procedures::formFields($procedure))
+        ->reject(fn (array $field) => isset($field['show_if']) || ($field['nest'] ?? true) === false);
     // Forms without choices (RHC, peripheral, intervention) are filled with a note instead.
-    $name = $fields->search(fn (array $field) => $field['type'] === 'choice')
+    $name = $fields->search(fn (array $field) => $field['type'] === 'choice' && ($procedure !== 'discharge' || ($field['widget'] ?? null) !== 'checkbox'))
         ?: $fields->search(fn (array $field) => in_array($field['type'], ['text', 'multiline'], true));
     $field = $fields[$name];
     $value = $field['type'] === 'choice' ? (string) array_key_first($field['options']) : 'Demo finding';
@@ -466,12 +467,45 @@ test('the angioplasty bifurcating lesion fields are folded behind a button', fun
     expect(substr_count($html, '<span>Bifurcating lesion <span class="disclosure-count"'))->toBe(2);
 
     $start = strpos($html, '<span>Bifurcating lesion <span class="disclosure-count"');
-    $panel = substr($html, $start, strpos($html, 'class="subsection-title"', $start) - $start);
+    $panel = substr($html, $start, strpos($html, 'name="t1_Result_Of_PCI_1"', $start) - $start);
     foreach (['t1_Bifurcatinglesion', 't1_Bifurcation_Stenting_Site', 't1_BifurcationStenting', 't1_nameTechnique', 't1_finalKBS'] as $field) {
         expect($panel)->toContain("name=\"{$field}\"");
     }
     expect($panel)->toContain('x-show="open"')->not->toContain('name="t1_postdilatation"')->not->toContain('name="t1_Result_Of_PCI_1"');
     expect(strpos($html, 'name="t1_postdilatation"'))->toBeLessThan($start);
+});
+
+test('the angioplasty form removes duplicate titles and aligns the description of lesion button', function () {
+    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
+
+    // Repeated section headers are omitted where the tab label equals the section title.
+    foreach (['angioplasty', 'territory of intervention1', 'territory of intervention2', 'territory of intervention3'] as $title) {
+        expect($html)->not->toContain('<div class="form-section-header">'.$title.'</div>');
+    }
+    // Abbreviated complication tabs keep their full section headers.
+    expect($html)
+        ->toContain('<div class="form-section-header">Vessel Complication</div>')
+        ->toContain('<div class="form-section-header">PCI induced Complication</div>');
+
+    // Duplicate group headings are hidden.
+    expect($html)
+        ->not->toContain('>PCI induced Complication:</div>')
+        ->not->toContain('>Result of pci</div>');
+
+    // Repeated inner labels inside disclosures are replaced with spacers + aria-label.
+    foreach (['t1_description_of_lesion', 't2_description_of_lesion', 't3_description_of_lesion'] as $field) {
+        expect($html)
+            ->not->toContain('<label for="f-'.$field.'">')
+            ->toContain('name="'.$field.'"')
+            ->toContain('aria-label="description of lesion"');
+    }
+    expect($html)
+        ->not->toContain('<label for="f-t1_Bifurcatinglesion">')
+        ->toContain('name="t1_Bifurcatinglesion"')
+        ->toContain('aria-label="Bifurcating lesion"');
+
+    // All three territories align the inline disclosure button with a label spacer.
+    expect(substr_count($html, '<div class="field inline-disclosure-field">'))->toBe(3);
 });
 
 test('the angioplasty complications have their own Comp and PCI R. Comp tabs after the territory tabs', function () {
@@ -584,17 +618,30 @@ test('the discharge form is in English while its report keeps heart\'s Persian w
     expect($text)->toContain('سنکوب')->toContain('بهبودی کامل')->not->toContain('Syncope');
 });
 
-test('بومی / غیر بومی is a two-way toggle without heart\'s Unknown code', function () {
-    // Two options and no forced dropdown, so choice-inputs.js draws a toggle.
-    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'discharge'))->assertOk()->getContent();
-    expect($html)->toMatch('/<select id="f-bomi"[^>]*>/')
-        ->not->toMatch('/<select id="f-bomi"[^>]*data-widget="dropdown"/');
-    expect(config('procedures.discharge.sections.0.fields.bomi.options'))->toBe(['1' => 'Local', '2' => 'Non-local'])
-        ->and(config('procedures.discharge.sections.0.fields.bomi.fa_options'))->toBe(['1' => 'بومی', '2' => 'غیر بومی']);
+test('Local / Non-local (bomi) is retired from the discharge form while legacy stored records stay intact', function () {
+    $createHtml = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'discharge'))->assertOk()->getContent();
+    expect($createHtml)
+        ->not->toContain('name="bomi"')
+        ->not->toContain('id="f-bomi"');
 
     [$payload] = procedurePayload('discharge');
-    $this->actingAs($this->nurse)->post('/dashboard/procedures/discharge', [...$payload, 'bomi' => '9'])->assertSessionHasErrors('bomi');
-    $this->actingAs($this->nurse)->post('/dashboard/procedures/discharge', [...$payload, 'bomi' => '2'])->assertSessionHasNoErrors();
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/discharge', $payload)->assertSessionHasNoErrors()->assertRedirect();
+    $study = Procedures::model('discharge')::withoutGlobalScope(HospitalScope::class)->sole();
+
+    // New discharge without bomi renders cleanly without Residency status in header items.
+    expect(ProcedureReport::for('discharge', $study->toReportArray())->headerItems())->toBe([]);
+
+    // Legacy stored bomi is preserved when editing through the form and still shown in the report header.
+    $study->forceFill(['bomi' => '1'])->save();
+    $editHtml = $this->actingAs($this->nurse)->get("/dashboard/procedures/discharge/{$study->id}/edit")->assertOk()->getContent();
+    expect($editHtml)
+        ->not->toContain('name="bomi"')
+        ->not->toContain('id="f-bomi"');
+
+    $this->actingAs($this->nurse)->put("/dashboard/procedures/discharge/{$study->id}", $payload)->assertSessionHasNoErrors()->assertRedirect();
+    $fresh = $study->fresh();
+    expect($fresh->bomi)->toBe('1')
+        ->and(ProcedureReport::for('discharge', $fresh->toReportArray())->headerItems())->toHaveKey(__('Residency status'));
 });
 
 test('the RHC form has Indication, Result and Recommendation tabs and no Registration tab', function () {
@@ -628,11 +675,26 @@ test('the header search bar icon is a submit button', function () {
     expect($html)->toMatch('/<form[^>]+role="search"[^>]*>.*?<button type="submit"[^>]+aria-label="Search"/s');
 });
 
-test('the angiography and angioplasty forms hide their un-enhanced markup until scripts initialize', function () {
-    foreach (['angiography', 'angioplasty'] as $procedure) {
-        $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, $procedure))->assertOk()->getContent();
-        expect($html)->toContain('id="echo-app" class="is-initializing"')
-            ->toContain('requestAnimationFrame(reveal)');
+test('procedure and echo forms defer blocking scripts and wait for enhancement before revealing', function () {
+    $urls = [
+        startStudyUrl($this->nurse, 'angiography'),
+        startStudyUrl($this->nurse, 'angioplasty'),
+        startStudyUrl($this->nurse, 'discharge'),
+        startStudyUrl($this->nurse, 'echo'),
+    ];
+
+    foreach ($urls as $url) {
+        $html = $this->actingAs($this->nurse)->get($url)->assertOk()->getContent();
+        expect($html)
+            ->toContain('<link rel="preload" href="/echo-form/choice-inputs.js" as="script">')
+            ->toContain('<link rel="preload" href="/echo-form/form-layout.js" as="script">')
+            ->toContain('<script src="/echo-form/persianDatepicker/js/jquery-1.10.1.min.js" defer></script>')
+            ->toContain('<script src="/echo-form/persianDatepicker/js/persianDatepicker.min.js" defer></script>')
+            ->toContain('id="echo-app" class="is-initializing"')
+            ->toContain('echo:choice-inputs-ready')
+            ->toContain('echo:form-layout-ready')
+            ->toContain('requestAnimationFrame(reveal)')
+            ->toContain('setTimeout(reveal, 1500)');
     }
 });
 

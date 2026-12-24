@@ -42,4 +42,31 @@ class Hospital extends Model
     {
         return $this->status === HospitalStatus::Active;
     }
+
+    public function logoUrl(): ?string
+    {
+        if (! is_string($this->logo_path) || $this->logo_path === '') {
+            return null;
+        }
+
+        return route('hospitals.logo', [
+            'hospital' => $this,
+            'slot' => 'primary',
+            'v' => substr(md5($this->logo_path), 0, 8),
+        ]);
+    }
+
+    public function secondaryLogoUrl(): ?string
+    {
+        $path = $this->settings['secondary_logo_path'] ?? null;
+        if (! is_string($path) || $path === '') {
+            return null;
+        }
+
+        return route('hospitals.logo', [
+            'hospital' => $this,
+            'slot' => 'secondary',
+            'v' => substr(md5($path), 0, 8),
+        ]);
+    }
 }

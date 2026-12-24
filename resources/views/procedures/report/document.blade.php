@@ -22,7 +22,6 @@
     use App\Enums\StudyStatus;
     use App\Support\JalaliDate;
     use App\Support\Procedures;
-    use Illuminate\Support\Facades\Storage;
 
     $study ??= null;
     $version ??= null;
@@ -71,8 +70,8 @@
     @endunless
 
     <div class="header" dir="ltr" style="position: relative; padding: 15px 0 5px; display: flex; align-items: center; justify-content: space-between;">
-        @if (! empty($hospital?->settings['secondary_logo_path']))
-            <img src="{{ Storage::disk('public')->url($hospital->settings['secondary_logo_path']) }}" alt="" class="header-logo">
+        @if ($secondaryLogoUrl = $hospital?->secondaryLogoUrl())
+            <img src="{{ $secondaryLogoUrl }}" alt="" class="header-logo">
         @else
             <span class="header-logo" aria-hidden="true"></span>
         @endif
@@ -82,8 +81,8 @@
             @endif
             <span dir="auto">{{ $title }}</span>
         </h1>
-        @if ($hospital?->logo_path)
-            <img src="{{ Storage::disk('public')->url($hospital->logo_path) }}" alt="{{ $hospital->name }}" class="header-logo">
+        @if ($logoUrl = $hospital?->logoUrl())
+            <img src="{{ $logoUrl }}" alt="{{ $hospital->name }}" class="header-logo">
         @else
             <span class="header-logo" aria-hidden="true"></span>
         @endif

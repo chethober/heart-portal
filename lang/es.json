@@ -763,5 +763,15 @@
     "Non-local": "No local",
     "Local / Non-local": "Local / No local",
     "Other phone numbers": "Otros teléfonos",
-    "Admission date": "Fecha de ingreso"
+    "Admission date": "Fecha de ingreso",
+    "Hospital profile": "Perfil del hospital",
+    "Hospital profile updated.": "Perfil del hospital actualizado.",
+    "Update your hospital's details and report logos.": "Actualice los datos del hospital y los logotipos de los informes.",
+    "Hospital logo": "Logotipo del hospital",
+    "Remove logo": "Eliminar logotipo",
+    "PNG, JPG or WebP, up to 2 MB. Shown on reports and in the header.": "PNG, JPG o WebP, hasta 2 MB. Se muestra en los informes y en el encabezado.",
+    "Secondary logo": "Logotipo secundario",
+    "Remove secondary logo": "Eliminar logotipo secundario",
+    "Optional logo shown on the opposite side of report headers.": "Logotipo opcional que se muestra en el lado opuesto del encabezado del informe.",
+    "Test": "Prueba"
 }

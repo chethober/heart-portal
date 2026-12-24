@@ -43,7 +43,7 @@ return [
             // Shown with the patient's details rather than as a section of its own.
             'top' => true,
             'fields' => [
-                'bomi' => ['type' => 'choice', 'label' => 'Local / Non-local', 'fa' => 'بومی / غیر بومی', 'options' => ['1' => 'Local', '2' => 'Non-local'], 'fa_options' => ['1' => 'بومی', '2' => 'غیر بومی'], 'blank' => ['9']],
+                'bomi' => ['type' => 'choice', 'label' => 'Local / Non-local', 'fa' => 'بومی / غیر بومی', 'options' => ['1' => 'Local', '2' => 'Non-local'], 'fa_options' => ['1' => 'بومی', '2' => 'غیر بومی'], 'blank' => ['9'], 'retired' => true],
             ],
         ],
         [
@@ -135,7 +135,7 @@ return [
         [
             'title' => 'Physical Signs', 'abbr' => 'PE', 'fa' => 'نشانه ها',
             'fields' => [
-                'signs_jvp' => ['type' => 'choice', 'widget' => 'checkbox', 'label' => 'Elevated JVP', 'fa' => 'JVP بالا', 'options' => ['0' => 'No', '1' => 'Yes'], 'blank' => ['9']],
+                'signs_jvp' => ['type' => 'choice', 'widget' => 'checkbox', 'label' => 'Elevated JVP', 'fa' => 'ژوگولار برجسته', 'options' => ['0' => 'No', '1' => 'Yes'], 'blank' => ['9']],
                 'signs_rales' => ['type' => 'choice', 'widget' => 'checkbox', 'label' => 'Rales', 'fa' => 'رال ریوی', 'options' => ['0' => 'No', '1' => 'Yes'], 'blank' => ['9']],
                 'signs_wheeze' => ['type' => 'choice', 'widget' => 'checkbox', 'label' => 'Wheeze', 'fa' => 'ویز ریوی', 'options' => ['0' => 'No', '1' => 'Yes'], 'blank' => ['9']],
                 'signs_decreasedbreathsounds' => ['type' => 'choice', 'widget' => 'checkbox', 'label' => 'Decreased breath sounds', 'fa' => 'کاهش صدای ریوی', 'options' => ['0' => 'No', '1' => 'Yes'], 'blank' => ['9']],

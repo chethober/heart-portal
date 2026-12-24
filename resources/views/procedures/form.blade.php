@@ -72,8 +72,10 @@
 
 <x-dashboard-layout :title="$title">
     <link rel="stylesheet" href="/echo-form/persianDatepicker/css/persianDatepicker-default.css">
-    <script src="/echo-form/persianDatepicker/js/jquery-1.10.1.min.js"></script>
-    <script src="/echo-form/persianDatepicker/js/persianDatepicker.min.js"></script>
+    <link rel="preload" href="/echo-form/choice-inputs.js" as="script">
+    <link rel="preload" href="/echo-form/form-layout.js" as="script">
+    <script src="/echo-form/persianDatepicker/js/jquery-1.10.1.min.js" defer></script>
+    <script src="/echo-form/persianDatepicker/js/persianDatepicker.min.js" defer></script>
     <script src="/echo-form/choice-inputs.js" defer></script>
     <script src="/echo-form/form-layout.js" defer></script>
     <link rel="stylesheet" href="/echo-form/voice-input.css">
@@ -131,11 +133,13 @@
 
             <div class="form-section-header" style="border:0;margin-bottom:4px">{{ $title }}</div>
             @include('clinical.partials.patient-summary', ['sharedValues' => $values, 'sharedDateField' => $sharedDateField])
-            <div class="row">
-                @foreach ($top as $name => $field)
-                    @include('procedures.partials.field', ['sub' => false, 'children' => []])
-                @endforeach
-            </div>
+            @if ($top !== [])
+                <div class="row">
+                    @foreach ($top as $name => $field)
+                        @include('procedures.partials.field', ['sub' => false, 'children' => []])
+                    @endforeach
+                </div>
+            @endif
 
             {{-- One chip per section, green once something in it is filled in, red with an error. --}}
             <div class="section-nav-wrapper is-scrollable" data-scroll-tabs>
@@ -229,7 +233,10 @@
                 @endphp
                 <div id="sec-{{ $index }}" class="form-section {{ $index === $active ? 'active' : '' }}" data-section="{{ $index }}" :class="{ 'active': section === {{ $index }} }"
                      @if ($collapse) x-data="{ part: @js($openGroup === false ? null : $openGroup) }" @endif>
-                    <div class="form-section-header">{{ $section['title'] }}</div>
+                    @php $tabLabel = $section['abbr'] ?? Str::limit($section['title'], 28); @endphp
+                    @unless ($procedure === 'angioplasty' && $tabLabel === $section['title'])
+                        <div class="form-section-header">{{ $section['title'] }}</div>
+                    @endunless
                     <div class="row">
                         @if ($collapse && $collapseBar)
                             <div class="collapse-bar">
@@ -281,14 +288,15 @@
                                          x-data="{ open: @js($inlineHasErrors), set: 0, recount() { this.set = Array.from(this.$refs.panel.querySelectorAll('select[name], input[name], textarea[name]')).filter((el) => el.type === 'checkbox' ? el.checked : el.value !== '').length } }"
                                          x-init="recount()" x-on:change="recount()" x-on:input="recount()" x-on:choices-sync.window="$nextTick(() => recount())">
                                         @include('procedures.partials.group-items', ['items' => $chunk])
-                                        <div class="field" style="justify-content: flex-end;">
+                                        <div class="field inline-disclosure-field">
+                                            <span class="field-label-spacer" aria-hidden="true">&nbsp;</span>
                                             <button type="button" class="collapse-bar-btn" :class="{ 'is-open': open }" :aria-expanded="open" x-on:click="open = ! open">
                                                 <span>{{ $nextGroup }} <span class="disclosure-count" x-show="set > 0" x-cloak x-text="'(' + set + ')'"></span></span>
                                             </button>
                                         </div>
                                         <div class="collapse-panel" style="flex: 1 1 100%;" x-ref="panel" x-show="open" @unless ($inlineHasErrors) x-cloak @endunless>
                                             <div class="row">
-                                                @include('procedures.partials.group-items', ['items' => $nextChunk])
+                                                @include('procedures.partials.group-items', ['items' => $nextChunk, 'disclosureTitle' => $nextGroup])
                                             </div>
                                         </div>
                                     </div>
@@ -415,13 +423,24 @@
                     this.loadTabs();
                     this.mark();
                     this.datepickers();
-                    try { this.toggle(localStorage.getItem('procedureForm_live_preview') === 'true'); } catch (e) {}
-                    const reveal = () => { this.$el.classList.remove('is-initializing'); };
-                    if (document.readyState === 'loading') {
-                        window.addEventListener('DOMContentLoaded', () => requestAnimationFrame(reveal), { once: true });
-                    } else {
-                        requestAnimationFrame(reveal);
+                    if (! window.jQuery || ! jQuery.fn.persianDatepicker) {
+                        window.addEventListener('DOMContentLoaded', () => this.datepickers(), { once: true });
                     }
+                    try { this.toggle(localStorage.getItem('procedureForm_live_preview') === 'true'); } catch (e) {}
+                    let revealed = false;
+                    const reveal = () => {
+                        if (revealed) return;
+                        revealed = true;
+                        this.$el.classList.remove('is-initializing');
+                    };
+                    const tryReveal = () => {
+                        if (window.__echoChoiceInputsReady && window.__echoFormLayoutReady) {
+                            requestAnimationFrame(reveal);
+                        }
+                    };
+                    window.addEventListener('echo:choice-inputs-ready', tryReveal);
+                    window.addEventListener('echo:form-layout-ready', tryReveal);
+                    tryReveal();
                     setTimeout(reveal, 1500);
                 },
                 get form() { return this.$refs.form; },
@@ -548,6 +567,8 @@
                     if (! window.jQuery || ! jQuery.fn.persianDatepicker) return;
                     jQuery('#dob, [data-jalali]').each(function () {
                         const el = this;
+                        if (el.dataset.datepickerInit) return;
+                        el.dataset.datepickerInit = '1';
                         jQuery(el).persianDatepicker({
                             observer: true,
                             format: 'YYYY/MM/DD',

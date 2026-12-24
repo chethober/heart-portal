@@ -86,7 +86,12 @@
 
                     <x-slot name="content">
                         @if ($navUser->hospital)
-                            <div class="px-4 py-2 text-xs text-gray-500 border-b border-gray-100">{{ $navUser->hospital->name }}</div>
+                            <div class="flex items-center gap-2 px-4 py-2 text-xs text-gray-500 border-b border-gray-100">
+                                @if ($navLogoUrl = $navUser->hospital->logoUrl())
+                                    <img src="{{ $navLogoUrl }}" alt="" class="h-5 w-5 shrink-0 object-contain">
+                                @endif
+                                <span class="truncate">{{ $navUser->hospital->name }}</span>
+                            </div>
                         @endif
                         <x-dropdown-link :href="route('profile.edit')">
                             {{ __('Profile') }}
@@ -168,7 +173,12 @@
                 <div class="font-medium text-base text-gray-800">{{ $navUser->name }}</div>
                 <div class="font-medium text-sm text-gray-500">{{ $navUser->email }}</div>
                 @if ($navUser->hospital)
-                    <div class="text-sm text-gray-500">{{ $navUser->hospital->name }}</div>
+                    <div class="mt-1 flex items-center gap-2 text-sm text-gray-500">
+                        @if ($navLogoUrl = $navUser->hospital->logoUrl())
+                            <img src="{{ $navLogoUrl }}" alt="" class="h-5 w-5 shrink-0 object-contain">
+                        @endif
+                        <span class="truncate">{{ $navUser->hospital->name }}</span>
+                    </div>
                 @endif
             </div>
 

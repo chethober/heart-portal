@@ -20,7 +20,11 @@
         @include('procedures.partials.checkbox-group', ['fields' => $item['fields'], 'caption' => $item['caption'] ?? null])
         @continue
     @endif
-    @php $name = array_key_first($item['fields']); $field = $item['fields'][$name]; @endphp
+    @php
+        $name = array_key_first($item['fields']);
+        $field = $item['fields'][$name];
+        $hideLabel = $loop->first && ! empty($disclosureTitle) && strcasecmp(trim($field['label']), trim($disclosureTitle)) === 0;
+    @endphp
 
-    @include('procedures.partials.field', ['sub' => false])
+    @include('procedures.partials.field', ['sub' => false, 'hideLabel' => $hideLabel])
 @endforeach

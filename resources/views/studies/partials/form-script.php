@@ -643,23 +643,57 @@ $study ??= null;
       input.addEventListener('blur', validateNumericInput);
     });
 
-    // Initialize Persian Datepicker
-    $(document).ready(function () {
-      $("#dob").persianDatepicker({
-        observer: true,
-        format: 'YYYY/MM/DD',
-        altField: '#dob-display',
-        altFormat: 'YYYY/MM/DD',
-        initialValue: false
-      });
-      $("#echo_date").persianDatepicker({
-        observer: true,
-        format: 'YYYY/MM/DD',
-        altField: '#echo_date-display',
-        altFormat: 'YYYY/MM/DD',
-        initialValue: true
-      });
-    });
+    // Initialize Persian Datepicker after deferred jQuery/persianDatepicker load
+    function initEchoDatepickers() {
+      if (! window.jQuery || ! window.jQuery.fn.persianDatepicker) return;
+      const dobEl = document.getElementById('dob');
+      if (dobEl && ! dobEl.dataset.datepickerInit) {
+        dobEl.dataset.datepickerInit = '1';
+        window.jQuery(dobEl).persianDatepicker({
+          observer: true,
+          format: 'YYYY/MM/DD',
+          altField: '#dob-display',
+          altFormat: 'YYYY/MM/DD',
+          initialValue: false
+        });
+      }
+      const echoDateEl = document.getElementById('echo_date');
+      if (echoDateEl && ! echoDateEl.dataset.datepickerInit) {
+        echoDateEl.dataset.datepickerInit = '1';
+        window.jQuery(echoDateEl).persianDatepicker({
+          observer: true,
+          format: 'YYYY/MM/DD',
+          altField: '#echo_date-display',
+          altFormat: 'YYYY/MM/DD',
+          initialValue: true
+        });
+      }
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initEchoDatepickers, { once: true });
+    } else {
+      initEchoDatepickers();
+    }
+
+    (function () {
+      const app = document.getElementById('echo-app');
+      if (! app) return;
+      let revealed = false;
+      const reveal = () => {
+        if (revealed) return;
+        revealed = true;
+        app.classList.remove('is-initializing');
+      };
+      const tryReveal = () => {
+        if (window.__echoChoiceInputsReady && window.__echoFormLayoutReady) {
+          requestAnimationFrame(reveal);
+        }
+      };
+      window.addEventListener('echo:choice-inputs-ready', tryReveal);
+      window.addEventListener('echo:form-layout-ready', tryReveal);
+      tryReveal();
+      setTimeout(reveal, 1500);
+    })();
 
     const RWMA_MOTION_OPTIONS = [
       ['none', 'None'],
@@ -1568,15 +1602,11 @@ $study ??= null;
       // 4. LV Wall Motion
       const rwmaChecked = !!getSummaryFieldVal('lv_rwma_checked');
       const globalHypoChecked = !!getSummaryFieldVal('lv_global_hypokinesia');
-      let rwmaFindings = [];
+      const rwmaTerritories = [];
 
-      // Segment findings only when RWMA is ticked (global hypokinesia alone leaves them out).
+      // Territory-level RWMA findings only when RWMA is ticked (global hypokinesia alone leaves them out).
       if (rwmaChecked && typeof RWMA_TERRITORIES !== 'undefined') {
-        const territoryMap = {
-          'LAD': [],
-          'RCA': [],
-          'LCX': []
-        };
+        const seenTerritories = new Set();
 
         RWMA_TERRITORIES.forEach(group => {
           group.segments.forEach(seg => {
@@ -1585,32 +1615,37 @@ $study ??= null;
               let t = 'LAD';
               if (seg.label.includes('RCA')) t = 'RCA';
               else if (seg.label.includes('LCX')) t = 'LCX';
-              
-              const cleanSegLabel = seg.label.replace(/\s*\([A-Z]+\)\s*/, '').trim();
-              territoryMap[t].push(`${val.toLowerCase()} of ${cleanSegLabel}`);
+              seenTerritories.add(t);
             }
           });
         });
 
-        Object.keys(territoryMap).forEach(t => {
-          if (territoryMap[t].length > 0) {
-            rwmaFindings.push(`${territoryMap[t].join(', ')} in ${t} territory`);
+        ['LAD', 'RCA', 'LCX'].forEach(t => {
+          if (seenTerritories.has(t)) {
+            rwmaTerritories.push(t);
           }
         });
       }
+
+      const formatTerritories = (territories) => {
+        if (territories.length === 1) return `${territories[0]} territory`;
+        if (territories.length === 2) return `${territories[0]} and ${territories[1]} territories`;
+        return `${territories.slice(0, -1).join(', ')} and ${territories[territories.length - 1]} territories`;
+      };
 
       const lvWith = getSummaryFieldVal('lv_with_preserved');
       let withText = '';
       if (lvWith === '1') withText = ', with preserved tissue thickness';
       else if (lvWith === '2') withText = ', with thinning and loss of tissue';
 
-      if (globalHypoChecked && rwmaFindings.length > 0) {
-        bullets.push(`• Global hypokinesia, with ${rwmaFindings.join(', ')}${withText}`);
+      if (globalHypoChecked && rwmaTerritories.length > 0) {
+        bullets.push(`• Global hypokinesia, with RWMA in ${formatTerritories(rwmaTerritories)}${withText}`);
       } else if (globalHypoChecked) {
         bullets.push(`• Global hypokinesia${withText}`);
-      } else if (rwmaFindings.length > 0) {
-        const rwmaText = rwmaFindings.join(', ');
-        bullets.push(`• ${rwmaText.charAt(0).toUpperCase() + rwmaText.slice(1)}${withText}`);
+      } else if (rwmaTerritories.length > 0) {
+        bullets.push(`• There is RWMA in ${formatTerritories(rwmaTerritories)}${withText}`);
+      } else if (rwmaChecked) {
+        bullets.push('• There is no RWMA');
       }
 
       if (getSummaryFieldVal('lv_septal_motion_lbbb')) {

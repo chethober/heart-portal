@@ -188,3 +188,85 @@ test('the summary the discharge summary extracts is each procedure\'s result', f
         expect(ProcedureReport::for($procedure, ['Description_procedure' => 'Stenting', 'Final_result' => 'Successful'])->summaryText())->toBe('Successful');
     }
 });
+
+test('discharge report uses natural Persian gender-age phrasing without است که and translates JVP', function () {
+    $date = config('procedures.discharge.date_field');
+
+    $female = ProcedureReport::for('discharge', [
+        'gender' => 'Female',
+        'dob' => '1350/01/01',
+        $date => '1405/01/01',
+        'history_mode' => 'auto',
+        'clinicalcomplaint_syncope' => '1',
+        'signs_jvp' => '1',
+    ]);
+    $femaleText = collect($female->sections())->flatMap(fn ($section) => array_column($section['lines'], 'text'))->implode(' ');
+    expect($femaleText)
+        ->toContain('بیمار زن 55 ساله که به دلیل سنکوب')
+        ->toContain('ژوگولار برجسته')
+        ->not->toContain('است که')
+        ->not->toContain('55 ساله زن')
+        ->not->toContain('JVP بالا');
+
+    $male = ProcedureReport::for('discharge', [
+        'gender' => 'Male',
+        'dob' => '1350/01/01',
+        $date => '1405/01/01',
+        'history_mode' => 'auto',
+        'clinicalcomplaint_syncope' => '1',
+    ]);
+    $maleText = collect($male->sections())->flatMap(fn ($section) => array_column($section['lines'], 'text'))->implode(' ');
+    expect($maleText)->toContain('بیمار مرد 55 ساله که به دلیل سنکوب');
+
+    $missingWho = ProcedureReport::for('discharge', [
+        'history_mode' => 'auto',
+        'clinicalcomplaint_syncope' => '1',
+    ]);
+    $missingWhoText = collect($missingWho->sections())->flatMap(fn ($section) => array_column($section['lines'], 'text'))->implode(' ');
+    expect($missingWhoText)->toContain('بیمار به دلیل سنکوب')->not->toContain('است که');
+});
+
+test('discharge report renders lab data as a clean table with optional note and omits it when empty', function () {
+    $hospital = Hospital::factory()->create();
+    $nurse = User::factory()->for($hospital)->role(Role::Nurse)->create();
+    $date = config('procedures.discharge.date_field');
+
+    $this->actingAs($nurse)->post('/dashboard/procedures/discharge', [
+        'nationalID' => '0012345678',
+        'first_name' => 'Ali',
+        'last_name' => 'Rezaei',
+        $date => '1405/07/09',
+        'lab_HB' => 13.5,
+        'lab_CREATININE' => 1.1,
+        'lab_BG2' => '1',
+        'lab_HCVAb' => '0',
+        'lab_other' => 'Repeat troponin in 6h',
+    ])->assertRedirect();
+    $study = Procedures::model('discharge')::withoutGlobalScope(HospitalScope::class)->sole();
+
+    $enHtml = $this->actingAs($nurse)->withCookie('locale', 'en')->get("/dashboard/procedures/discharge/{$study->id}")->assertOk()->getContent();
+    expect($enHtml)
+        ->toContain('<table class="lab-table">')
+        ->toContain('<th>Test</th>')
+        ->toContain('<th>Result</th>')
+        ->toContain('<th>Unit</th>')
+        ->toContain('<td dir="auto">HB</td>')
+        ->toContain('<td dir="auto">13.5</td>')
+        ->toContain('<td dir="auto">g/dl</td>')
+        ->toContain('<td dir="auto">Blood Group</td>')
+        ->toContain('<td dir="auto">A+</td>')
+        ->toContain('<td dir="auto">HCV Ab</td>')
+        ->toContain('<td dir="auto">negative</td>')
+        ->toContain('Repeat troponin in 6h');
+
+    $faHtml = $this->actingAs($nurse)->withCookie('locale', 'fa')->get("/dashboard/procedures/discharge/{$study->id}")->assertOk()->getContent();
+    expect($faHtml)
+        ->toContain('<table class="lab-table">')
+        ->toContain('<th>آزمایش</th>')
+        ->toContain('<th>نتیجه</th>')
+        ->toContain('<th>واحد</th>');
+
+    $emptyReport = ProcedureReport::for('discharge', ['history_mode' => 'auto', 'clinicalcomplaint_syncope' => '1']);
+    $labLine = collect($emptyReport->sections())->flatMap(fn ($section) => $section['lines'])->firstWhere('label', __('Lab data'));
+    expect($labLine)->toBeNull();
+});

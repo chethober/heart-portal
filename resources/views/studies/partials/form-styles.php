@@ -766,6 +766,27 @@
     padding: 12px 12px 0;
   }
 
+  #echo-app .field-label-spacer {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.4;
+    margin-bottom: 4px;
+    visibility: hidden;
+    user-select: none;
+  }
+
+  #echo-app .inline-disclosure-field .collapse-bar-btn {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  @media (max-width: 639px) {
+    #echo-app .field-label-spacer {
+      display: none;
+    }
+  }
+
   #echo-app .dimensions-field {
     display: flex;
     align-items: center;

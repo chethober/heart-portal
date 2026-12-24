@@ -33,8 +33,8 @@
             </div>
 
             <div id="admission-info-bar" class="mt-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm" hidden>
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr">
+                    <div id="admission-info-bomi-wrap" hidden>
                         <div class="text-xs font-medium text-gray-500">{{ __('Local / Non-local') }}</div>
                         <div id="admission-info-bomi" class="mt-0.5 font-medium text-gray-900">—</div>
                     </div>

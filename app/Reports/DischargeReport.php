@@ -89,7 +89,7 @@ final class DischargeReport extends ProcedureReport
             self::section(__('History and paraclinical findings'), [
                 self::line(__('Risk factors and other cardiovascular diseases'), $this->riskFactors()),
                 self::line(__('Previous procedures'), $this->join([...$this->yesCaptions(['HxPCI', 'icd', 'crt', 'pace', 'cabg']), $this->text('other_procedures')]) ?: null),
-                self::line(__('Lab data'), $this->labs()),
+                self::tableLine(__('Lab data'), $this->labTable(), $this->text('lab_other')),
                 self::line(__('Electrocardiogram results'), $this->ecg()),
                 self::line(__('Echocardiography'), $this->join([
                     ($ef = $this->text('ef')) !== null ? "LVEF = {$ef}%" : null,
@@ -152,7 +152,7 @@ final class DischargeReport extends ProcedureReport
             return null;
         }
 
-        $text = 'بیمار'.(($who = $this->ageAndGender()) ? " {$who}" : '').' است که';
+        $text = 'بیمار'.(($who = $this->ageAndGender()) ? " {$who} که" : '');
         if ($complaints !== '') {
             $text .= " به دلیل {$complaints}";
         }
@@ -385,28 +385,30 @@ final class DischargeReport extends ProcedureReport
         return $this->join($parts) ?: null;
     }
 
-    private function labs(): ?string
+    /**
+     * @return list<list<string>>
+     */
+    private function labTable(): array
     {
-        $parts = [];
+        $rows = [[__('Test'), __('Result'), __('Unit')]];
 
         foreach (self::LABS as $lab => $unit) {
             if (($value = $this->text($lab)) !== null) {
-                $parts[] = trim($this->fields[$lab]['label']." = {$value} {$unit}");
+                $rows[] = [$this->fields[$lab]['label'], $value, $unit];
             }
         }
         if ($this->raw('lab_BG2') !== null && ! $this->is('lab_BG2', '0', '9')) {
-            $parts[] = $this->caption('lab_BG2').' = '.$this->text('lab_BG2');
+            $rows[] = [$this->caption('lab_BG2'), (string) $this->text('lab_BG2'), ''];
         }
         foreach (['lab_HCVAb', 'lab_AntiHBS', 'lab_HIVAB'] as $serology) {
             if ($this->is($serology, '1')) {
-                $parts[] = $this->caption($serology).' = positive';
+                $rows[] = [$this->caption($serology), 'positive', ''];
             } elseif ($this->is($serology, '0')) {
-                $parts[] = $this->caption($serology).' = negative';
+                $rows[] = [$this->caption($serology), 'negative', ''];
             }
         }
-        $parts[] = $this->text('lab_other');
 
-        return $this->join($parts, ' , ') ?: null;
+        return $rows;
     }
 
     private function ecg(): ?string

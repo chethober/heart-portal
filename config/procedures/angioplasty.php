@@ -31,7 +31,7 @@ return [
     // Groups whose fields should fit on a single row on desktop.
     'one_row_groups' => ['technical detail'],
     // Groups used solely to separate rows without rendering a subsection heading.
-    'hidden_group_headings' => ['Adjunctive'],
+    'hidden_group_headings' => ['Adjunctive', 'Result of pci', 'PCI induced Complication:'],
     'sections' => [
         [
             'title' => 'angioplasty',

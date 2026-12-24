@@ -13,6 +13,7 @@
         const admissionInput = document.getElementById('admission_number');
         const admissionList = document.getElementById('patient-admissions');
         const admissionBar = document.getElementById('admission-info-bar');
+        const admissionBomiWrap = document.getElementById('admission-info-bomi-wrap');
         const admissionBomi = document.getElementById('admission-info-bomi');
         const admissionPhysician = document.getElementById('admission-info-physician');
         const admissionPhones = document.getElementById('admission-info-phones');
@@ -42,6 +43,7 @@
 
             if (!match) {
                 admissionBar.hidden = true;
+                if (admissionBomiWrap) admissionBomiWrap.hidden = true;
                 if (admissionBomi) admissionBomi.textContent = '—';
                 if (admissionPhysician) admissionPhysician.textContent = '—';
                 if (admissionPhones) admissionPhones.textContent = '—';
@@ -53,6 +55,7 @@
             const dateText = [match.admitted_on, match.admitted_at].filter(Boolean).join(' ');
 
             if (admissionBomi) admissionBomi.textContent = match.bomi || '—';
+            if (admissionBomiWrap) admissionBomiWrap.hidden = !match.bomi;
             if (admissionPhysician) admissionPhysician.textContent = match.physician || '—';
             if (admissionPhones) admissionPhones.textContent = otherPhones || '—';
             if (admissionDate) admissionDate.textContent = dateText || '—';
