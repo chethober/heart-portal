@@ -1752,7 +1752,13 @@ $study ??= null;
         if (oth) vDetails.push(oth);
 
         if (vDetails.length > 0) {
-          valveAbs.push(vDetails.join(', '));
+          const findings = vDetails
+            .map(detail => detail.replace(new RegExp(`^${v.code}\\s*:\\s*`, 'i'), '').trim())
+            .filter(Boolean)
+            .join(', ');
+          if (findings) {
+            valveAbs.push(`${v.code}: ${findings}`);
+          }
         }
       });
 

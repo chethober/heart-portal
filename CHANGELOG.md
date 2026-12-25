@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- Echo report Summary: each valve's findings are prefixed with its abbreviation (`MV:`, `AV:`,
+  `TV:`, `PV:`) so they stay distinguishable on the single flowing Summary line.
 - Echo report Summary: auto-generated bullets are written on one flowing line, and existing
   line-by-line summaries render the same way on screen, live preview and print.
 - Right heart catheterization form: the Registration tab is gone (an imported registry code is kept
