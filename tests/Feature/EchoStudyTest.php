@@ -265,6 +265,46 @@ test('echo form auto summary summarizes RWMA by territory name only and notes wh
         ->not->toContain('territoryMap[t].push');
 });
 
+test('echo form auto summary prefixes each valve\'s findings with its abbreviation', function () {
+    $html = $this->actingAs($this->tech)->get(startStudyUrl($this->tech))->assertOk()->getContent();
+
+    expect($html)
+        ->toContain("{ code: 'MV', title: 'Mitral valve'")
+        ->toContain("{ code: 'AV', title: 'Aortic valve'")
+        ->toContain("{ code: 'TV', title: 'Tricuspid valve'")
+        ->toContain("{ code: 'PV', title: 'Pulmonary valve'")
+        ->toContain('valveAbs.push(`${v.code}: ${findings}`)')
+        ->toContain('new RegExp(`^${v.code}')
+        ->toContain('valveAbs.join(\'; \')')
+        ->not->toContain('valveAbs.push(vDetails.join(\', \'))');
+});
+
+test('echo report summary keeps prefixed valve findings on one flowing line', function () {
+    $summary = '• Moderate LV enlargement • MV: Mild MS, Moderate MR • AV: Mild AR • TV: Moderate TR • PV: Mild PR';
+
+    $id = $this->actingAs($this->tech)->postJson('/dashboard/studies', [
+        ...echoPayload(),
+        'summary' => $summary,
+    ])->assertCreated()->json('id');
+
+    $html = $this->actingAs($this->tech)->get("/dashboard/studies/{$id}")->assertOk()->getContent();
+    $summaryBoxPos = strpos($html, '<div class="summary-box">');
+    $summaryEndPos = strpos($html, '</div>', $summaryBoxPos ?: 0);
+    $summaryHtml = substr($html, $summaryBoxPos, $summaryEndPos - $summaryBoxPos);
+
+    expect($summaryHtml)
+        ->toContain($summary)
+        ->toContain('MV: Mild MS, Moderate MR')
+        ->toContain('AV: Mild AR')
+        ->toContain('TV: Moderate TR')
+        ->toContain('PV: Mild PR');
+
+    $this->actingAs($this->tech)
+        ->post('/dashboard/studies/preview', [...echoPayload(), 'summary' => $summary])
+        ->assertOk()
+        ->assertSee($summary, false);
+});
+
 test('echo report summary writes bullets on one flowing line for screen, preview and print', function () {
     $multiline = "• Moderate LV enlargement\n• EF: 35%\n• There is no RWMA";
     $inline = '• Moderate LV enlargement • EF: 35% • There is no RWMA';

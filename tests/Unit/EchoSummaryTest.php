@@ -12,3 +12,10 @@ test('echo summary bullets collapse onto one flowing line', function () {
         ->and(EchoSummary::inline('   '))
         ->toBe('');
 });
+
+test('echo summary keeps valve abbreviation prefixes on one flowing line', function () {
+    expect(EchoSummary::inline("• MV: Mild MS, Moderate MR\n• AV: Mild AR\n• TV: Moderate TR\n• PV: Mild PR"))
+        ->toBe('• MV: Mild MS, Moderate MR • AV: Mild AR • TV: Moderate TR • PV: Mild PR')
+        ->and(EchoSummary::inline('• MV: Mild MS, Moderate MR; AV: Mild AR; TV: Moderate TR; PV: Mild PR'))
+        ->toBe('• MV: Mild MS, Moderate MR; AV: Mild AR; TV: Moderate TR; PV: Mild PR');
+});
