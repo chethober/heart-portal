@@ -441,23 +441,57 @@ test('a saved territory keeps its lesion fields on edit', function () {
     expect($html)->toContain('<option value="1" selected>stenotic</option>');
 });
 
-test('the angioplasty form arranges stent1, stent2 and stent3 buttons in one row with none open by default', function () {
+test('the angioplasty form arranges pre dilatation, stent1, stent2, stent3 and post dilatation buttons in one row with none open by default', function () {
     $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
 
-    expect(substr_count($html, '<span>stent1 <span class="disclosure-count"'))->toBe(3)
-        ->and(substr_count($html, '<span>stent2 <span class="disclosure-count"'))->toBe(3)
-        ->and(substr_count($html, '<span>stent3 <span class="disclosure-count"'))->toBe(3)
-        ->and($html)->not->toContain('class="subsection-title" style="flex: 1 1 100%; margin: 8px 0 0">stent1<')
-        ->and($html)->toContain('active: null');
+    foreach (['pre dilatation', 'stent1', 'stent2', 'stent3', 'post dilatation'] as $button) {
+        expect(substr_count($html, "<span>{$button} <span class=\"disclosure-count\""))->toBe(3)
+            ->and($html)->not->toContain('class="subsection-title" style="flex: 1 1 100%; margin: 8px 0 0">'.$button.'<');
+    }
+    expect($html)->toContain('active: null');
 
-    $barPos = strpos($html, '<span>stent1 <span class="disclosure-count"');
-    $s2BtnPos = strpos($html, '<span>stent2 <span class="disclosure-count"', $barPos);
-    $s3BtnPos = strpos($html, '<span>stent3 <span class="disclosure-count"', $s2BtnPos);
-    $s1PanelPos = strpos($html, 'name="t1_stentType1"', $s3BtnPos);
+    foreach ([1, 2, 3] as $n) {
+        $start = strpos($html, "<div id=\"sec-{$n}\"");
+        $end = strpos($html, '<div id="sec-'.($n + 1).'"', $start) ?: strpos($html, '<div class="controls">', $start);
+        $section = substr($html, $start, $end - $start);
 
-    expect($s2BtnPos)->toBeGreaterThan($barPos)
-        ->and($s3BtnPos)->toBeGreaterThan($s2BtnPos)
-        ->and($s1PanelPos)->toBeGreaterThan($s3BtnPos);
+        $barStart = strpos($section, '<div class="collapse-bar">');
+        $panelsStart = strpos($section, '<div class="collapse-panel"', $barStart);
+        $bar = substr($section, $barStart, $panelsStart - $barStart);
+        $beforeBar = substr($section, 0, $barStart);
+        $panels = substr($section, $panelsStart);
+
+        $preBtnPos = strpos($bar, '<span>pre dilatation <span class="disclosure-count"');
+        $s1BtnPos = strpos($bar, '<span>stent1 <span class="disclosure-count"');
+        $s2BtnPos = strpos($bar, '<span>stent2 <span class="disclosure-count"');
+        $s3BtnPos = strpos($bar, '<span>stent3 <span class="disclosure-count"');
+        $postBtnPos = strpos($bar, '<span>post dilatation <span class="disclosure-count"');
+
+        expect($preBtnPos)->not->toBeFalse()
+            ->and($s1BtnPos)->toBeGreaterThan($preBtnPos)
+            ->and($s2BtnPos)->toBeGreaterThan($s1BtnPos)
+            ->and($s3BtnPos)->toBeGreaterThan($s2BtnPos)
+            ->and($postBtnPos)->toBeGreaterThan($s3BtnPos)
+            ->and($beforeBar)->not->toContain("name=\"t{$n}_predilatation\"")
+            ->and($beforeBar)->not->toContain("name=\"t{$n}_postdilatation\"");
+
+        $prePos = strpos($panels, "name=\"t{$n}_predilatation\"");
+        $s1Pos = strpos($panels, "name=\"t{$n}_stentType1\"");
+        $postPos = strpos($panels, "name=\"t{$n}_postdilatation\"");
+
+        $decodedPanels = html_entity_decode($panels, ENT_QUOTES);
+        expect($prePos)->not->toBeFalse()
+            ->and($s1Pos)->toBeGreaterThan($prePos)
+            ->and($postPos)->toBeGreaterThan($s1Pos)
+            ->and($decodedPanels)->toContain("x-show=\"v['t{$n}_predilatation'] === '1'\"")
+            ->and($decodedPanels)->toContain("x-show=\"v['t{$n}_postdilatation'] === '1'\"")
+            ->and($panels)->toContain('x-cloak');
+
+        foreach (['BalloonName', 'BalloonSize', 'BalloonPressure'] as $balloon) {
+            expect($panels)->toContain("name=\"t{$n}_pre_{$balloon}\"")
+                ->and($panels)->toContain("name=\"t{$n}_post_{$balloon}\"");
+        }
+    }
 });
 
 test('the angioplasty bifurcating lesion fields are folded behind a button', function () {
@@ -789,4 +823,100 @@ test('the discharge Meds drug directions follow the system language', function (
 
     $faHtml = $this->actingAs($this->nurse)->withCookie('locale', 'fa')->get(startStudyUrl($this->nurse, 'discharge'))->assertOk()->getContent();
     expect($faHtml)->toContain('روزی یک بار')->toContain('خوراکی');
+});
+
+test('the angioplasty form shows other interventions next to Result Of PCI, saves it, reloads it, and reports it without duplicating it in the appendix', function () {
+    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
+
+    foreach ([1, 2, 3] as $n) {
+        $resultPos = strpos($html, "name=\"t{$n}_Result_Of_PCI_1\"");
+        $otherIntPos = strpos($html, "name=\"t{$n}_other_interventions\"");
+        $otherResPos = strpos($html, "name=\"t{$n}_other_Result_Of_PCI_1\"");
+
+        expect($resultPos)->not->toBeFalse()
+            ->and($otherIntPos)->toBeGreaterThan($resultPos)
+            ->and($otherResPos)->toBeGreaterThan($otherIntPos);
+
+        $fieldStart = strrpos(substr($html, 0, $otherIntPos), '<div class="field');
+        $fieldEnd = strpos($html, '</div>', $otherIntPos);
+        $fieldHtml = substr($html, $fieldStart, $fieldEnd - $fieldStart);
+        expect($fieldHtml)->toContain("<label for=\"f-t{$n}_other_interventions\">other interventions</label>")
+            ->and($fieldHtml)->not->toContain('x-show=');
+    }
+
+    [$payload] = procedurePayload('angioplasty');
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [
+        ...$payload,
+        't1_territory_of_intervention' => '2',
+        't1_Result_Of_PCI_1' => '1',
+        't1_other_interventions' => 'IVUS pullback',
+        't2_territory_of_intervention' => '3',
+        't2_Result_Of_PCI_1' => '2',
+        't2_other_interventions' => 'FFR check',
+        't3_territory_of_intervention' => '4',
+        't3_Result_Of_PCI_1' => '99',
+        't3_other_Result_Of_PCI_1' => 'Balloon only',
+        't3_other_interventions' => 'Rotablation done',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study = AngioplastyStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    expect($study->t1_other_interventions)->toBe('IVUS pullback')
+        ->and($study->t2_other_interventions)->toBe('FFR check')
+        ->and($study->t3_other_interventions)->toBe('Rotablation done');
+
+    $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}/edit")
+        ->assertOk()
+        ->assertSee('value="IVUS pullback"', false)
+        ->assertSee('value="FFR check"', false)
+        ->assertSee('value="Rotablation done"', false);
+
+    $reportHtml = $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}")
+        ->assertOk()
+        ->assertSee('successful PCI; other interventions: IVUS pullback')
+        ->assertSee('Unsuccessful PCI; other interventions: FFR check')
+        ->assertSee('Balloon only; other interventions: Rotablation done')
+        ->getContent();
+
+    expect(substr_count($reportHtml, 'IVUS pullback'))->toBe(1)
+        ->and(substr_count($reportHtml, 'FFR check'))->toBe(1)
+        ->and(substr_count($reportHtml, 'Rotablation done'))->toBe(1);
+});
+
+test('the angioplasty form offers provisional as a bifurcation technique on t1 and t2', function () {
+    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
+
+    foreach ([1, 2] as $n) {
+        $start = strpos($html, "name=\"t{$n}_nameTechnique\"");
+        $select = preg_replace('/\s+>/', '>', substr($html, $start, strpos($html, '</select>', $start) - $start));
+        expect($select)
+            ->toContain('<option value="1">Minicrush</option>')
+            ->toContain('<option value="2">DKC</option>')
+            ->toContain('<option value="3">culotte</option>')
+            ->toContain('<option value="4">SKS</option>')
+            ->toContain('<option value="5">V-Stenting</option>')
+            ->toContain('<option value="6">T-Stenting</option>')
+            ->toContain('<option value="7">provisional</option>')
+            ->toContain('<option value="99">others</option>');
+    }
+
+    [$payload] = procedurePayload('angioplasty');
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [
+        ...$payload,
+        't1_territory_of_intervention' => '2',
+        't1_BifurcationStenting' => '1',
+        't1_nameTechnique' => '7',
+        't2_territory_of_intervention' => '3',
+        't2_BifurcationStenting' => '1',
+        't2_nameTechnique' => '7',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study = AngioplastyStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    expect($study->t1_nameTechnique)->toBe('7')
+        ->and($study->t2_nameTechnique)->toBe('7');
+
+    $editHtml = $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}/edit")->assertOk()->getContent();
+    expect(substr_count($editHtml, '<option value="7" selected>provisional</option>'))->toBe(2);
+
+    $reportHtml = $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}")->assertOk()->getContent();
+    expect(substr_count($reportHtml, 'provisional technique'))->toBe(2);
 });
