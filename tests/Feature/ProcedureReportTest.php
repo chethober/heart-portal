@@ -270,3 +270,53 @@ test('discharge report renders lab data as a clean table with optional note and 
     $labLine = collect($emptyReport->sections())->flatMap(fn ($section) => $section['lines'])->firstWhere('label', __('Lab data'));
     expect($labLine)->toBeNull();
 });
+
+test('the angioplasty report prints other interventions on the territory Result line without duplicating it in the appendix', function () {
+    $resultLine = function (array $data): ?string {
+        $report = ProcedureReport::for('angioplasty', $data);
+        $line = collect($report->sections())
+            ->flatMap(fn ($section) => $section['lines'])
+            ->first(fn ($line) => $line['label'] === 'Result');
+
+        expect($report->appendix())->toBe([]);
+
+        return $line['text'] ?? null;
+    };
+
+    expect($resultLine([
+        't1_territory_of_intervention' => '2',
+        't1_Result_Of_PCI_1' => '1',
+        't1_other_interventions' => 'IVUS performed',
+    ]))->toBe('successful PCI; other interventions: IVUS performed')
+        ->and($resultLine([
+            't1_territory_of_intervention' => '2',
+            't1_Result_Of_PCI_1' => '2',
+            't1_inabilityOfGWCrossing' => '1',
+            't1_other_interventions' => 'FFR deferred',
+        ]))->toBe('Unsuccessful PCI (inability Of GW Crossing); other interventions: FFR deferred')
+        ->and($resultLine([
+            't1_territory_of_intervention' => '2',
+            't1_Result_Of_PCI_1' => '99',
+            't1_other_Result_Of_PCI_1' => 'Partial opening',
+            't1_other_interventions' => 'OCT guided',
+        ]))->toBe('Partial opening; other interventions: OCT guided')
+        ->and($resultLine([
+            't1_territory_of_intervention' => '2',
+            't1_other_interventions' => 'Rotablation only',
+        ]))->toBe('other interventions: Rotablation only');
+});
+
+test('the angioplasty report prints provisional technique for t1 and t2 bifurcation stenting', function (string $t) {
+    $report = ProcedureReport::for('angioplasty', [
+        "{$t}_territory_of_intervention" => '2',
+        "{$t}_BifurcationStenting" => '1',
+        "{$t}_nameTechnique" => '7',
+    ]);
+
+    $text = collect($report->sections())
+        ->flatMap(fn ($section) => array_column($section['lines'], 'text'))
+        ->implode(' ');
+
+    expect($text)->toContain('provisional technique')
+        ->and($report->appendix())->toBe([]);
+})->with(['t1', 't2']);

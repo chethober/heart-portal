@@ -268,18 +268,23 @@ final class AngioplastyReport extends ProcedureReport
     private function territoryResult(string $t): ?string
     {
         if ($this->is("{$t}_Result_Of_PCI_1", '99')) {
-            return $this->text("{$t}_other_Result_Of_PCI_1") ?? $this->text("{$t}_Result_Of_PCI_1");
+            $result = $this->text("{$t}_other_Result_Of_PCI_1") ?? $this->text("{$t}_Result_Of_PCI_1");
+        } else {
+            $result = $this->text("{$t}_Result_Of_PCI_1");
+            if ($result !== null && $this->is("{$t}_Result_Of_PCI_1", '2')) {
+                $reasons = $this->yesCaptions(["{$t}_inabilityCatheterEngagment", "{$t}_inabilityOfGWCrossing", "{$t}_inabilityOfBalloonCrossing", "{$t}_inabilityOfStentCrossing"]);
+                $reasons[] = $this->text("{$t}_other_unsuccessful_PCl");
+                $reasons = $this->join($reasons);
+                $result .= $reasons !== '' ? " ({$reasons})" : '';
+            }
         }
 
-        $result = $this->text("{$t}_Result_Of_PCI_1");
-        if ($result !== null && $this->is("{$t}_Result_Of_PCI_1", '2')) {
-            $reasons = $this->yesCaptions(["{$t}_inabilityCatheterEngagment", "{$t}_inabilityOfGWCrossing", "{$t}_inabilityOfBalloonCrossing", "{$t}_inabilityOfStentCrossing"]);
-            $reasons[] = $this->text("{$t}_other_unsuccessful_PCl");
-            $reasons = $this->join($reasons);
-            $result .= $reasons !== '' ? " ({$reasons})" : '';
-        }
+        $otherInterventions = $this->text("{$t}_other_interventions");
 
-        return $result;
+        return $this->join([
+            $result,
+            $otherInterventions !== null ? "other interventions: {$otherInterventions}" : null,
+        ], '; ') ?: null;
     }
 
     private function vesselComplication(string $t): ?string
