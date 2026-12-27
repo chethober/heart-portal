@@ -324,8 +324,9 @@
                                             @endforeach
                                         </div>
                                         @foreach ($barParts as $bp)
+                                            @php $barGroup = $groups[$bp]->first()['group']; @endphp
                                             <div class="collapse-panel" style="margin-top: 10px;" x-ref="panel{{ $bp }}" x-show="active === {{ $bp }}" @if ($barOpen !== $bp) x-cloak @endif>
-                                                <div class="row">
+                                                <div class="row"@if ($barGroup !== null && in_array($barGroup, $oneRowGroups, true)) data-max-cols="6" data-min-width="140"@endif>
                                                     @include('procedures.partials.group-items', ['items' => $groups[$bp]])
                                                 </div>
                                             </div>

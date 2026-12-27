@@ -458,7 +458,6 @@ test('the angioplasty form arranges pre dilatation, stent1, stent2, stent3 and p
         $barStart = strpos($section, '<div class="collapse-bar">');
         $panelsStart = strpos($section, '<div class="collapse-panel"', $barStart);
         $bar = substr($section, $barStart, $panelsStart - $barStart);
-        $beforeBar = substr($section, 0, $barStart);
         $panels = substr($section, $panelsStart);
 
         $preBtnPos = strpos($bar, '<span>pre dilatation <span class="disclosure-count"');
@@ -472,26 +471,62 @@ test('the angioplasty form arranges pre dilatation, stent1, stent2, stent3 and p
             ->and($s2BtnPos)->toBeGreaterThan($s1BtnPos)
             ->and($s3BtnPos)->toBeGreaterThan($s2BtnPos)
             ->and($postBtnPos)->toBeGreaterThan($s3BtnPos)
-            ->and($beforeBar)->not->toContain("name=\"t{$n}_predilatation\"")
-            ->and($beforeBar)->not->toContain("name=\"t{$n}_postdilatation\"");
+            ->and($section)->not->toContain("name=\"t{$n}_predilatation\"")
+            ->and($section)->not->toContain("name=\"t{$n}_postdilatation\"");
 
-        $prePos = strpos($panels, "name=\"t{$n}_predilatation\"");
+        $prePos = strpos($panels, "name=\"t{$n}_pre_BalloonName\"");
         $s1Pos = strpos($panels, "name=\"t{$n}_stentType1\"");
-        $postPos = strpos($panels, "name=\"t{$n}_postdilatation\"");
+        $postPos = strpos($panels, "name=\"t{$n}_post_BalloonName\"");
 
-        $decodedPanels = html_entity_decode($panels, ENT_QUOTES);
         expect($prePos)->not->toBeFalse()
             ->and($s1Pos)->toBeGreaterThan($prePos)
             ->and($postPos)->toBeGreaterThan($s1Pos)
-            ->and($decodedPanels)->toContain("x-show=\"v['t{$n}_predilatation'] === '1'\"")
-            ->and($decodedPanels)->toContain("x-show=\"v['t{$n}_postdilatation'] === '1'\"")
             ->and($panels)->toContain('x-cloak');
 
-        foreach (['BalloonName', 'BalloonSize', 'BalloonPressure'] as $balloon) {
-            expect($panels)->toContain("name=\"t{$n}_pre_{$balloon}\"")
-                ->and($panels)->toContain("name=\"t{$n}_post_{$balloon}\"");
+        $barEnd = strpos($panels, "name=\"t{$n}_aspiration_thrombectomy\"");
+        $barPanels = substr($panels, 0, $barEnd);
+
+        foreach (['pre' => $prePos, 'post' => $postPos] as $kind => $pos) {
+            $panelStart = strrpos(substr($barPanels, 0, $pos), '<div class="collapse-panel"');
+            $panelEnd = strpos($barPanels, '<div class="collapse-panel"', $pos) ?: strlen($barPanels);
+            $panelHtml = html_entity_decode(substr($barPanels, $panelStart, $panelEnd - $panelStart), ENT_QUOTES);
+
+            expect($panelHtml)->toContain('<div class="row" data-max-cols="6" data-min-width="140">')
+                ->and($panelHtml)->not->toContain('is-sub')
+                ->and($panelHtml)->not->toContain('x-show="v[');
+
+            foreach (['BalloonName', 'BalloonSize', 'BalloonPressure'] as $balloon) {
+                expect($panelHtml)->toContain("name=\"t{$n}_{$kind}_{$balloon}\"");
+            }
         }
     }
+
+    [$payload] = procedurePayload('angioplasty');
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [
+        ...$payload,
+        't1_territory_of_intervention' => '2',
+        't1_pre_BalloonName' => 'Sprinter',
+        't1_pre_BalloonSize' => '2.5x15',
+        't1_pre_BalloonPressure' => 12,
+        't1_post_BalloonName' => 'NC Quantum',
+        't1_post_BalloonSize' => '3.5x12',
+        't1_post_BalloonPressure' => 18,
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study = AngioplastyStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    expect($study->t1_predilatation)->toBeNull()
+        ->and($study->t1_pre_BalloonName)->toBe('Sprinter')
+        ->and($study->t1_pre_BalloonSize)->toBe('2.5x15')
+        ->and($study->t1_pre_BalloonPressure)->toBe(12.0)
+        ->and($study->t1_postdilatation)->toBeNull()
+        ->and($study->t1_post_BalloonName)->toBe('NC Quantum')
+        ->and($study->t1_post_BalloonSize)->toBe('3.5x12')
+        ->and($study->t1_post_BalloonPressure)->toBe(18.0);
+
+    $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}")
+        ->assertOk()
+        ->assertSee('Performed with balloon (Sprinter, 2.5x15, 12 ATM).')
+        ->assertSee('Performed with balloon (NC Quantum, 3.5x12, 18 ATM).');
 });
 
 test('the angioplasty bifurcating lesion fields are folded behind a button', function () {
@@ -505,8 +540,8 @@ test('the angioplasty bifurcating lesion fields are folded behind a button', fun
     foreach (['t1_Bifurcatinglesion', 't1_Bifurcation_Stenting_Site', 't1_BifurcationStenting', 't1_nameTechnique', 't1_finalKBS'] as $field) {
         expect($panel)->toContain("name=\"{$field}\"");
     }
-    expect($panel)->toContain('x-show="open"')->not->toContain('name="t1_postdilatation"')->not->toContain('name="t1_Result_Of_PCI_1"');
-    expect(strpos($html, 'name="t1_postdilatation"'))->toBeLessThan($start);
+    expect($panel)->toContain('x-show="open"')->not->toContain('name="t1_post_BalloonName"')->not->toContain('name="t1_Result_Of_PCI_1"');
+    expect(strpos($html, 'name="t1_post_BalloonName"'))->toBeLessThan($start);
 });
 
 test('the angioplasty form removes duplicate titles and aligns the description of lesion button', function () {
@@ -755,7 +790,7 @@ test('the angioplasty form puts technical details in one row, procedure medicati
     }
 
     foreach ([1, 2] as $n) {
-        $postPos = strpos($html, "name=\"t{$n}_postdilatation\"");
+        $postPos = strpos($html, "name=\"t{$n}_post_BalloonName\"");
         $aspPos = strpos($html, "name=\"t{$n}_aspiration_thrombectomy\"");
         $balPos = strpos($html, "name=\"t{$n}_balloon_angioplasty\"");
         $bifPos = strpos($html, '<span>Bifurcating lesion <span class="disclosure-count"', $postPos);

@@ -167,6 +167,12 @@ final class AngioplastyReport extends ProcedureReport
 
     private function balloon(string $t, string $done, string $kind): ?string
     {
+        $spec = $this->balloonSpec("{$t}_{$kind}_BalloonName", "{$t}_{$kind}_BalloonSize", "{$t}_{$kind}_BalloonPressure");
+        if ($spec !== '') {
+            $this->consume($done);
+
+            return "Performed with balloon ({$spec}).";
+        }
         if ($this->is($done, '0')) {
             return __('Not done.');
         }
@@ -174,9 +180,7 @@ final class AngioplastyReport extends ProcedureReport
             return null;
         }
 
-        $spec = $this->balloonSpec("{$t}_{$kind}_BalloonName", "{$t}_{$kind}_BalloonSize", "{$t}_{$kind}_BalloonPressure");
-
-        return 'Performed with balloon'.($spec !== '' ? " ({$spec})" : '').'.';
+        return 'Performed with balloon.';
     }
 
     private function balloonSpec(string $name, string $size, string $pressure): string

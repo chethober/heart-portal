@@ -320,3 +320,47 @@ test('the angioplasty report prints provisional technique for t1 and t2 bifurcat
     expect($text)->toContain('provisional technique')
         ->and($report->appendix())->toBe([]);
 })->with(['t1', 't2']);
+
+test('the angioplasty report renders pre and post dilatation from balloon fields alone and preserves legacy yes/no flags', function () {
+    $lineFor = function (array $data, string $label): ?string {
+        $report = ProcedureReport::for('angioplasty', $data);
+        $line = collect($report->sections())
+            ->flatMap(fn ($section) => $section['lines'])
+            ->first(fn ($line) => $line['label'] === $label);
+
+        expect($report->appendix())->toBe([]);
+
+        return $line['text'] ?? null;
+    };
+
+    // New studies fill balloon fields directly without the retired yes/no flag.
+    expect($lineFor([
+        't1_territory_of_intervention' => '2',
+        't1_pre_BalloonName' => 'Sprinter',
+        't1_pre_BalloonSize' => '2.5x15',
+        't1_pre_BalloonPressure' => 12,
+        't1_post_BalloonSize' => '3.5x12',
+    ], 'Predilation'))->toBe('Performed with balloon (Sprinter, 2.5x15, 12 ATM).')
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+            't1_post_BalloonSize' => '3.5x12',
+        ], 'Postdilation'))->toBe('Performed with balloon (3.5x12).')
+        // Legacy records without balloon fields still honour their stored flag.
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+            't1_predilatation' => '0',
+        ], 'Predilation'))->toBe('Not done.')
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+            't1_postdilatation' => '1',
+        ], 'Postdilation'))->toBe('Performed with balloon.')
+        // Balloon details take precedence over a legacy "No" flag without leaking to the appendix.
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+            't1_predilatation' => '0',
+            't1_pre_BalloonName' => 'Euphora',
+        ], 'Predilation'))->toBe('Performed with balloon (Euphora).')
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+        ], 'Predilation'))->toBeNull();
+});
