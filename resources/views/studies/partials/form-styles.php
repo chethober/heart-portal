@@ -1206,6 +1206,16 @@
     align-items: center;
   }
 
+  #echo-app .cx-chips.is-one-line {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  #echo-app .cx-chips.is-one-line > .cx-chip {
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+
   /* Balanced by form-layout.js into equal columns (--chip-cols); measured on one line first. */
   #echo-app .cx-chips.is-balanced,
   #echo-app .cx-group.is-balanced {

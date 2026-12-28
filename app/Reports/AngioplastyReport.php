@@ -161,11 +161,9 @@ final class AngioplastyReport extends ProcedureReport
         $lines = [
             $procedureLine,
             self::line(__('Lesion'), $this->join($lesion) ?: null),
-            self::line(__('Aspiration thrombectomy'), $this->yes("{$t}_aspiration_thrombectomy") ? self::sentence($this->text("{$t}_name_of_device") ?? __('Done')) : null),
+            self::line(__('Aspiration thrombectomy'), $this->aspirationThrombectomy($t)),
             self::line(__('Predilation'), $this->balloon($t, "{$t}_predilatation", 'pre')),
-            self::line(__('Balloon only angioplasty (POBA)'), $this->yes("{$t}_balloon_angioplasty")
-                ? 'Done with balloon ('.$this->balloonSpec("{$t}_angioplasty_BalloonName", "{$t}_angioplasty_BalloonSize", "{$t}_angioplasty_BalloonPressure").').'
-                : null),
+            self::line(__('Balloon only angioplasty (POBA)'), $this->balloonAngioplasty($t)),
             ...$this->bifurcation($t),
             ...$this->stents($t),
             self::line(__('Postdilation'), $this->balloon($t, "{$t}_postdilatation", 'post')),
@@ -195,6 +193,36 @@ final class AngioplastyReport extends ProcedureReport
         }
 
         return 'Performed with balloon.';
+    }
+
+    private function aspirationThrombectomy(string $t): ?string
+    {
+        $device = $this->text("{$t}_name_of_device");
+        if ($device !== null) {
+            $this->consume("{$t}_aspiration_thrombectomy");
+
+            return self::sentence($device);
+        }
+        if (! $this->yes("{$t}_aspiration_thrombectomy")) {
+            return null;
+        }
+
+        return self::sentence(__('Done'));
+    }
+
+    private function balloonAngioplasty(string $t): ?string
+    {
+        $spec = $this->balloonSpec("{$t}_angioplasty_BalloonName", "{$t}_angioplasty_BalloonSize", "{$t}_angioplasty_BalloonPressure");
+        if ($spec !== '') {
+            $this->consume("{$t}_balloon_angioplasty");
+
+            return "Done with balloon ({$spec}).";
+        }
+        if (! $this->yes("{$t}_balloon_angioplasty")) {
+            return null;
+        }
+
+        return 'Done with balloon.';
     }
 
     private function balloonSpec(string $name, string $size, string $pressure): string

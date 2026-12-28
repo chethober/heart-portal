@@ -20,7 +20,7 @@
         : [];
 @endphp
 <div class="field {{ $sub ?? false ? 'is-sub' : '' }}" @if ($visible($field)) x-show="{{ $visible($field) }}" x-cloak @endif
-     @if ($segmentNames !== [] || in_array($field['type'], ['multiline', 'diagnoses'], true) || (($separateRows ?? false) && $field['type'] === 'boolean')) style="flex: 1 1 100%" @endif>
+     @if ($segmentNames !== [] || in_array($field['type'], ['multiline', 'diagnoses'], true) || (($separateRows ?? false) && $field['type'] === 'boolean') || ($field['one_row_options'] ?? false)) style="flex: 1 1 100%" @endif>
     @if ($field['type'] === 'diagnoses')
         <label>{{ $field['label'] }}</label>
         @include('clinical.partials.diagnosis-picker', ['name' => $name, 'selected' => old($name, $values[$name] ?? [])])
@@ -42,7 +42,7 @@
                     @include('procedures.partials.combine-field')
                     @break
                 @endif
-                <select id="f-{{ $name }}" name="{{ $name }}" {!! $model($name) !!} @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif @if (($field['widget'] ?? null) === 'dropdown') data-widget="dropdown" @endif>
+                <select id="f-{{ $name }}" name="{{ $name }}" {!! $model($name) !!} @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif @if (($field['widget'] ?? null) === 'dropdown') data-widget="dropdown" @endif @if ($field['one_row_options'] ?? false) data-one-row @endif>
                     <option value=""></option>
                     @foreach ($field['options'] as $code => $label)
                         <option value="{{ $code }}" @selected((string) $value($name) === (string) $code)>{{ $label }}</option>
@@ -89,7 +89,7 @@
     @if ($segmentNames !== [])
         <div class="row" data-max-cols="5" x-show="v['{{ $name }}'] === '3'" x-cloak style="margin-top: 10px">
             @foreach ($segmentNames as $segmentName)
-                @include('procedures.partials.field', ['name' => $segmentName, 'field' => $fields[$segmentName], 'sub' => false])
+                @include('procedures.partials.field', ['name' => $segmentName, 'field' => $fields[$segmentName], 'sub' => false, 'hideLabel' => false])
             @endforeach
         </div>
     @endif
@@ -106,7 +106,7 @@
                 </div>
             </div>
         @else
-            @include('procedures.partials.field', ['name' => $chunk->first(), 'field' => $fields[$chunk->first()], 'sub' => true])
+            @include('procedures.partials.field', ['name' => $chunk->first(), 'field' => $fields[$chunk->first()], 'sub' => true, 'hideLabel' => false])
         @endif
     @endforeach
 </div>

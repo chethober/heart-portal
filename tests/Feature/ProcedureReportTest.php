@@ -454,3 +454,47 @@ test('the discharge report prints IVCD and both new and legacy ischemic findings
         ->toContain('Non-specific ST-T changes')
         ->toContain('Acute Myocardial Infarction STEMI (Anteroseptal)');
 });
+
+test('the angioplasty report renders aspiration thrombectomy and POBA from subfields alone and preserves legacy yes/no flags', function () {
+    $lineFor = function (array $data, string $label): ?string {
+        $report = ProcedureReport::for('angioplasty', $data);
+        expect($report->appendix())->toBe([]);
+
+        return collect($report->sections())->flatMap(fn ($section) => $section['lines'])->firstWhere('label', $label)['text'] ?? null;
+    };
+
+    expect($lineFor([
+        't1_territory_of_intervention' => '2',
+        't1_name_of_device' => 'Export',
+    ], 'Aspiration thrombectomy'))->toBe('Export.')
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+            't1_aspiration_thrombectomy' => '1',
+        ], 'Aspiration thrombectomy'))->toBe('Done.')
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+            't1_aspiration_thrombectomy' => '0',
+            't1_name_of_device' => 'Pronto',
+        ], 'Aspiration thrombectomy'))->toBe('Pronto.')
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+            't1_angioplasty_BalloonName' => 'Sprinter',
+            't1_angioplasty_BalloonSize' => '2.5x15',
+            't1_angioplasty_BalloonPressure' => 14,
+        ], 'Balloon only angioplasty (POBA)'))->toBe('Done with balloon (Sprinter, 2.5x15, 14 ATM).')
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+            't1_balloon_angioplasty' => '1',
+        ], 'Balloon only angioplasty (POBA)'))->toBe('Done with balloon.')
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+            't1_balloon_angioplasty' => '0',
+            't1_angioplasty_BalloonName' => 'Euphora',
+        ], 'Balloon only angioplasty (POBA)'))->toBe('Done with balloon (Euphora).')
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+        ], 'Aspiration thrombectomy'))->toBeNull()
+        ->and($lineFor([
+            't1_territory_of_intervention' => '2',
+        ], 'Balloon only angioplasty (POBA)'))->toBeNull();
+});

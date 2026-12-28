@@ -71,6 +71,9 @@
     /** Toggle and choicebox: one button per option, all visible. */
     function buildButtons(select, ui, type) {
         ui.className = type === 'toggle' ? 'cx-toggle' : 'cx-chips';
+        if (type === 'chips' && select.dataset.oneRow !== undefined) {
+            ui.classList.add('is-one-line');
+        }
         ui.setAttribute('role', select.multiple ? 'group' : 'radiogroup');
         const items = choices(select).map((option) => ui.appendChild(button(type === 'toggle' ? 'cx-toggle-btn' : 'cx-chip', option, select)));
 

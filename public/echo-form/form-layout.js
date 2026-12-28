@@ -109,7 +109,7 @@
             const width = row.clientWidth;
             if (width > 0) layoutRow(row, width);
         });
-        app.querySelectorAll('.cx-chips, .cx-group, .section-nav-container:not(.is-one-line)').forEach((group) => {
+        app.querySelectorAll('.cx-chips:not(.is-one-line), .cx-group, .section-nav-container:not(.is-one-line)').forEach((group) => {
             const width = group.clientWidth;
             if (width > 0) layoutChips(group, width);
         });

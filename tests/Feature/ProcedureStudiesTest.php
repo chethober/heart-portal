@@ -483,7 +483,7 @@ test('the angioplasty form arranges pre dilatation, stent1, stent2, stent3 and p
             ->and($postPos)->toBeGreaterThan($s1Pos)
             ->and($panels)->toContain('x-cloak');
 
-        $barEnd = strpos($panels, "name=\"t{$n}_aspiration_thrombectomy\"");
+        $barEnd = strpos($panels, "name=\"t{$n}_name_of_device\"");
         $barPanels = substr($panels, 0, $barEnd);
 
         foreach (['pre' => $prePos, 'post' => $postPos] as $kind => $pos) {
@@ -581,7 +581,8 @@ test('the angioplasty form removes duplicate titles and aligns the description o
     expect($html)
         ->not->toContain('<label for="f-t1_Bifurcatinglesion">')
         ->toContain('name="t1_Bifurcatinglesion"')
-        ->toContain('aria-label="Bifurcating lesion"');
+        ->toContain('aria-label="Bifurcating lesion"')
+        ->toContain('<label for="f-t1_Bifurcation_Stenting_Site">Site</label>');
 
     // All three territories align the inline disclosure button with a label spacer.
     expect(substr_count($html, '<div class="field inline-disclosure-field">'))->toBe(3);
@@ -628,6 +629,18 @@ test('the angioplasty complications merge into one Comp tab with five bar button
     foreach ([...$pci, ...$death] as $field) {
         expect($comp)->toContain("name=\"{$field}\"")->and($section(3))->not->toContain("name=\"{$field}\"");
     }
+
+    // Death During procedure restores all four field labels and arranges them in one row (no is-sub).
+    $deathPos = strpos($comp, 'name="Death_During_procedure"');
+    $deathPanelStart = strrpos(substr($comp, 0, $deathPos), '<div class="collapse-panel"');
+    $deathPanel = substr($comp, $deathPanelStart);
+    expect($deathPanel)
+        ->toContain('<div class="row" data-max-cols="6" data-min-width="140">')
+        ->toContain('<label for="f-Death_During_procedure">Death During procedure</label>')
+        ->toContain('<label for="f-Cause_death">Cause of death</label>')
+        ->toContain('<label for="f-DateOf_Date_death">Date of death</label>')
+        ->toContain('<label for="f-time_death">time of death</label>')
+        ->not->toContain('is-sub');
 
     // Territory 3 ends after Result Of PCI details; retired trailing fields are not on the form.
     foreach (['t3_other_Result_Of_PCI_1', 't3_inabilityCatheterEngagment', 't3_other_unsuccessful_PCl'] as $kept) {
@@ -839,7 +852,30 @@ test('the angioplasty form puts technical details in one row, procedure medicati
         $aspBtn = strpos($adjBar, '<span>aspiration thrombectomy <span class="disclosure-count"');
         $balBtn = strpos($adjBar, '<span>Balloon only angioplasty <span class="disclosure-count"');
         expect($aspBtn)->not->toBeFalse()
-            ->and($balBtn)->toBeGreaterThan($aspBtn);
+            ->and($balBtn)->toBeGreaterThan($aspBtn)
+            ->and($sec)->not->toContain("name=\"t{$n}_aspiration_thrombectomy\"")
+            ->and($sec)->not->toContain("name=\"t{$n}_balloon_angioplasty\"");
+
+        $aspFieldPos = strpos($sec, "name=\"t{$n}_name_of_device\"");
+        $aspPanelStart = strrpos(substr($sec, 0, $aspFieldPos), '<div class="collapse-panel"');
+        $balPanelStart = strpos($sec, '<div class="collapse-panel"', $aspFieldPos);
+        $aspPanel = substr($sec, $aspPanelStart, $balPanelStart - $aspPanelStart);
+        $balPanelEnd = strpos($sec, '<div class="collapse-panel"', $balPanelStart + 1) ?: strpos($sec, "name=\"t{$n}_Result_Of_PCI_1\"", $balPanelStart);
+        $balPanel = substr($sec, $balPanelStart, $balPanelEnd - $balPanelStart);
+
+        expect($aspPanel)
+            ->toContain('<div class="row" data-max-cols="6" data-min-width="140">')
+            ->toContain("<label for=\"f-t{$n}_name_of_device\">name of device</label>")
+            ->not->toContain('is-sub')
+            ->not->toContain('x-show="v[');
+
+        expect($balPanel)
+            ->toContain('<div class="row" data-max-cols="6" data-min-width="140">')
+            ->toContain("<label for=\"f-t{$n}_angioplasty_BalloonName\">Balloon Name</label>")
+            ->toContain("<label for=\"f-t{$n}_angioplasty_BalloonSize\">Balloon Size</label>")
+            ->toContain("<label for=\"f-t{$n}_angioplasty_BalloonPressure\">Balloon Pressure</label>")
+            ->not->toContain('is-sub')
+            ->not->toContain('x-show="v[');
 
         if ($n === 1) {
             $bifBtn = strpos($adjBar, '<span>Bifurcating lesion <span class="disclosure-count"');
@@ -854,9 +890,28 @@ test('the angioplasty form puts technical details in one row, procedure medicati
         ->toContain('&times;');
 
     [$payload] = procedurePayload('angioplasty');
-    $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [...$payload, 't1_stentSize' => '3.0×18'])->assertSessionHasNoErrors()->assertRedirect();
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [
+        ...$payload,
+        't1_territory_of_intervention' => '2',
+        't1_stentSize' => '3.0×18',
+        't1_name_of_device' => 'Export',
+        't1_angioplasty_BalloonName' => 'Sprinter',
+        't1_angioplasty_BalloonSize' => '2.5x15',
+        't1_angioplasty_BalloonPressure' => 14,
+    ])->assertSessionHasNoErrors()->assertRedirect();
     $study = AngioplastyStudy::withoutGlobalScope(HospitalScope::class)->sole();
-    expect($study->t1_stentSize)->toBe('3.0×18');
+    expect($study->t1_stentSize)->toBe('3.0×18')
+        ->and($study->t1_aspiration_thrombectomy)->toBeNull()
+        ->and($study->t1_name_of_device)->toBe('Export')
+        ->and($study->t1_balloon_angioplasty)->toBeNull()
+        ->and($study->t1_angioplasty_BalloonName)->toBe('Sprinter')
+        ->and($study->t1_angioplasty_BalloonSize)->toBe('2.5x15')
+        ->and($study->t1_angioplasty_BalloonPressure)->toBe(14.0);
+
+    $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}")
+        ->assertOk()
+        ->assertSee('Export.')
+        ->assertSee('Done with balloon (Sprinter, 2.5x15, 14 ATM).');
 });
 
 test('the discharge Tx section shows always-visible text fields per procedure without reveal toggles and spells ablation arrhythmia', function () {
@@ -1294,10 +1349,17 @@ test('the discharge ECG tab arranges the 5 rows with rhythm sinus/other, IVCD, i
         ->toContain('<option value="0" >other</option>')
         ->toContain('<label for="f-ecg_ivcd">IVCD</label>')
         ->toContain('<label for="f-ecg_ischemic_finding">ischemic finding</label>')
+        ->toMatch('/<select[^>]+name="ecg_ischemic_finding"[^>]+data-one-row/')
         ->toContain('STEMI')
         ->not->toContain('name="ecg_ischemic"')
         ->not->toContain('name="ecg_ami"')
         ->not->toContain('name="ecg_mi"');
+
+    // ischemic finding spans the full row width so all four options sit on one line.
+    $ischemicPos = strpos($ecg, 'name="ecg_ischemic_finding"');
+    $ischemicWrapperStart = strrpos(substr($ecg, 0, $ischemicPos), '<div class="field');
+    $ischemicWrapperTag = substr($ecg, $ischemicWrapperStart, strpos($ecg, '>', $ischemicWrapperStart) - $ischemicWrapperStart + 1);
+    expect($ischemicWrapperTag)->toContain('style="flex: 1 1 100%"');
 
     // other rhythm sits beside rhythm on the same row (not .is-sub).
     $otherRhythmPos = strpos($ecg, 'name="ecg_other_rhythm"');
