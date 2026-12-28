@@ -58,7 +58,7 @@ final class Procedures
     /**
      * Every field of the procedure, keyed by column name.
      *
-     * @return array<string, array{type: string, label: string, group?: string, options?: array<string, string>, blank?: list<string>, show_if?: array{0: string, 1: string}, legacy?: string, widget?: string, combine?: array<string, list<string>>, retired?: bool, nest?: bool, fa?: string, fa_options?: array<string, string>}>
+     * @return array<string, array{type: string, label: string, group?: string, options?: array<string, string>, blank?: list<string>, show_if?: array{0: string, 1: string}, display_if?: array{0: string, 1: string}, placeholder?: string, caption?: string, group_widget?: string, group_width?: string, checkbox_value?: string, reveal_after?: string, legacy?: string, widget?: string, combine?: array<string, list<string>>, retired?: bool, nest?: bool, fa?: string, fa_options?: array<string, string>}>
      */
     public static function fields(string $key): array
     {
@@ -68,7 +68,7 @@ final class Procedures
     /**
      * The fields the form shows and saves: all but "retired" ones, whose stored values are kept.
      *
-     * @return array<string, array{type: string, label: string, group?: string, options?: array<string, string>, blank?: list<string>, show_if?: array{0: string, 1: string}, legacy?: string, widget?: string, combine?: array<string, list<string>>, retired?: bool, nest?: bool, fa?: string, fa_options?: array<string, string>}>
+     * @return array<string, array{type: string, label: string, group?: string, options?: array<string, string>, blank?: list<string>, show_if?: array{0: string, 1: string}, display_if?: array{0: string, 1: string}, placeholder?: string, caption?: string, group_widget?: string, group_width?: string, checkbox_value?: string, reveal_after?: string, legacy?: string, widget?: string, combine?: array<string, list<string>>, retired?: bool, nest?: bool, fa?: string, fa_options?: array<string, string>}>
      */
     public static function formFields(string $key): array
     {

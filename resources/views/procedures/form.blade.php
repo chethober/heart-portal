@@ -48,18 +48,26 @@
     $rtl = Procedures::dir($procedure) === 'rtl';
 
     // Only the fields others depend on need to be tracked in the browser.
-    $watched = collect($fields)->pluck('show_if.0')->merge(collect($fields)->pluck('reveal_after'))->filter()->unique()
+    $watched = collect($fields)->pluck('show_if.0')
+        ->merge(collect($fields)->pluck('display_if.0'))
+        ->merge(collect($fields)->pluck('reveal_after'))
+        ->filter()->unique()
         ->mapWithKeys(fn (string $name) => [$name => (string) ($value($name) ?? '')]);
     // A field is shown only while the field it depends on is shown too.
     $visible = function (array $field) use (&$visible, $fields): ?string {
-        if (! isset($field['show_if'])) {
-            return null;
+        $parts = [];
+        foreach (['display_if', 'show_if'] as $key) {
+            if (! isset($field[$key])) {
+                continue;
+            }
+            [$parent, $code] = $field[$key];
+            if (isset($fields[$parent]) && ($outer = $visible($fields[$parent])) !== null) {
+                $parts[] = $outer;
+            }
+            $parts[] = "v['{$parent}'] === '{$code}'";
         }
-        [$parent, $code] = $field['show_if'];
-        $condition = "v['{$parent}'] === '{$code}'";
-        $outer = isset($fields[$parent]) ? $visible($fields[$parent]) : null;
 
-        return $outer === null ? $condition : "{$outer} && {$condition}";
+        return $parts === [] ? null : implode(' && ', array_unique($parts));
     };
     $model = fn (string $name) => $watched->has($name) ? "x-model=\"v['{$name}']\"" : '';
 
@@ -167,6 +175,7 @@
                         $parent = $field['show_if'][0] ?? null;
                         if ($parent !== null && isset($section['fields'][$parent]) && $section['fields'][$parent]['type'] !== 'boolean'
                             && ($section['fields'][$parent]['widget'] ?? null) !== 'checkbox' && ($section['fields'][$parent]['nest'] ?? true)
+                            && ($field['nest'] ?? true)
                             && in_array($field['type'], ['text', 'number', 'choice', 'date', 'time'], true)) {
                             $children[$parent][] = $name;
                         }
@@ -327,7 +336,7 @@
                                             @php $barGroup = $groups[$bp]->first()['group']; @endphp
                                             <div class="collapse-panel" style="margin-top: 10px;" x-ref="panel{{ $bp }}" x-show="active === {{ $bp }}" @if ($barOpen !== $bp) x-cloak @endif>
                                                 <div class="row"@if ($barGroup !== null && in_array($barGroup, $oneRowGroups, true)) data-max-cols="6" data-min-width="140"@endif>
-                                                    @include('procedures.partials.group-items', ['items' => $groups[$bp]])
+                                                    @include('procedures.partials.group-items', ['items' => $groups[$bp], 'disclosureTitle' => $barGroup])
                                                 </div>
                                             </div>
                                         @endforeach
@@ -337,7 +346,13 @@
                                         <div class="subsection-title" style="flex: 1 1 100%; margin: 8px 0 0">{{ $group }}</div>
                                     @endif
                                     @if ($group !== null && in_array($group, $oneRowGroups, true))
-                                        <div class="row" data-max-cols="6" data-min-width="140" style="margin-bottom: 0;">
+                                        @php
+                                            $rowConditions = $chunk->flatMap(fn (array $item) => array_values($item['fields']))->map(fn (array $field) => $visible($field));
+                                            $rowShow = $rowConditions->isNotEmpty() && ! $rowConditions->contains(null)
+                                                ? implode(' && ', array_values(array_intersect(...$rowConditions->map(fn (string $cond) => explode(' && ', $cond))->all())))
+                                                : '';
+                                        @endphp
+                                        <div class="row" data-max-cols="6" data-min-width="140" style="margin-bottom: 0;"@if ($rowShow !== '') x-show="{{ $rowShow }}" x-cloak @endif>
                                             @include('procedures.partials.group-items', ['items' => $chunk])
                                         </div>
                                     @else

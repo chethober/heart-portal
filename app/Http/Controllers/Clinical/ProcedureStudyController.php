@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Clinical;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProcedureStudyRequest;
 use App\Models\Admission;
+use App\Models\DischargeStudy;
 use App\Models\Patient;
 use App\Models\ProcedureStudy;
 use App\Reports\ProcedureReport;
@@ -252,6 +253,10 @@ class ProcedureStudyController extends Controller
     private function attributesFor(ProcedureStudyRequest $request, Patient $patient): array
     {
         $attributes = $request->studyAttributes();
+
+        if ($request->route('procedure') === 'discharge') {
+            $attributes = [...$attributes, ...DischargeStudy::ischemicLegacyAttributes($attributes, $request->study())];
+        }
 
         if ($attributes['admission_id'] && Admission::find($attributes['admission_id'])?->patient_id !== $patient->id) {
             throw ValidationException::withMessages(['admission_id' => __('The admission belongs to another patient.')]);

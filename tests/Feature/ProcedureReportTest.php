@@ -364,3 +364,93 @@ test('the angioplasty report renders pre and post dilatation from balloon fields
             't1_territory_of_intervention' => '2',
         ], 'Predilation'))->toBeNull();
 });
+
+test('the angioplasty report prints Manual description of procedure instead of Equipment and keeps Auto output', function () {
+    $manual = ProcedureReport::for('angioplasty', [
+        't1_territory_of_intervention' => '2',
+        't1_description_mode' => 'manual',
+        't1_description_manual' => 'Direct wiring and stenting via radial sheath.',
+        't1_guiding_catheters_name1' => '1',
+        't1_guide_wires_name1' => '1',
+    ]);
+    $manualLines = collect($manual->sections())->flatMap(fn ($section) => $section['lines']);
+    expect($manualLines->firstWhere('label', 'Description of procedure')['text'] ?? null)->toBe('Direct wiring and stenting via radial sheath.')
+        ->and($manualLines->firstWhere('label', 'Equipment'))->toBeNull()
+        ->and($manual->appendix())->toBe([]);
+
+    $auto = ProcedureReport::for('angioplasty', [
+        't1_territory_of_intervention' => '2',
+        't1_description_mode' => 'auto',
+        't1_description_manual' => 'Hidden manual note',
+        't1_guiding_catheters_name1' => '99',
+        't1_other_guiding_catheters_name1' => 'AL2',
+        't1_guide_wires_name1' => '99',
+        't1_other_guide_wires_name1' => 'Runthrough',
+    ]);
+    $autoLines = collect($auto->sections())->flatMap(fn ($section) => $section['lines']);
+    expect($autoLines->firstWhere('label', 'Equipment')['text'] ?? null)->toBe('AL2 guiding catheter and Runthrough guide wire.')
+        ->and($autoLines->firstWhere('label', 'Description of procedure'))->toBeNull()
+        ->and($auto->appendix())->toBe([]);
+});
+
+test('the angioplasty report still prints retired trailing fields and signature physician name', function () {
+    $report = ProcedureReport::for('angioplasty', [
+        'pci_Description_PCI' => 'Legacy narrative',
+        'pci_CREATININE' => 1.2,
+        'pci_HB' => 13.4,
+        'Physician_name' => 'Dr. Legacy',
+        'Nurse_name' => 'Nurse Legacy',
+        'recommendation' => 'Continue DAPT',
+        'other_explanations' => 'Tolerated well',
+        'DateOf_entrance_date' => '1405/07/09',
+        'entrance_time' => '09:00',
+        'DateOf_exit_date' => '1405/07/09',
+        'exit_time' => '10:15',
+    ]);
+    $lines = collect($report->sections())->flatMap(fn ($section) => $section['lines']);
+    expect($lines->firstWhere('label', 'Description of PCI')['text'] ?? null)->toBe('Legacy narrative')
+        ->and($lines->firstWhere('label', 'Second day labs')['text'] ?? null)->toBe('Cr = 1.2 mg/dl, Hb = 13.4 g/dl')
+        ->and($lines->firstWhere('label', 'Nurse')['text'] ?? null)->toBe('Nurse Legacy')
+        ->and($lines->firstWhere('label', 'Recommendation')['text'] ?? null)->toBe('Continue DAPT')
+        ->and($lines->firstWhere('label', 'Other explanations')['text'] ?? null)->toBe('Tolerated well')
+        ->and($lines->firstWhere('label', 'Entrance')['text'] ?? null)->toBe('1405/07/09 09:00')
+        ->and($lines->firstWhere('label', 'Exit')['text'] ?? null)->toBe('1405/07/09 10:15')
+        ->and($report->signatureBoxes()[1]['name'])->toBe('Dr. Legacy')
+        ->and($report->appendix())->toBe([]);
+});
+
+test('the discharge report prints IVCD and both new and legacy ischemic findings', function () {
+    $modern = ProcedureReport::for('discharge', [
+        'ecg_normal' => '1',
+        'ecg_sinus' => '0',
+        'ecg_other_rhythm' => 'Atrial fibrillation',
+        'ecg_ecg_hr' => 110,
+        'ecg_lbbb' => '0',
+        'ecg_rbbb' => '1',
+        'ecg_ivcd' => '1',
+        'ecg_ischemic_finding' => 'stemi',
+        'ecg_ecg_mi_location_inf' => '1',
+        'ecg_ecg_mi_location_rv' => '1',
+        'ecg_other' => 'PVC noted',
+    ]);
+    $ecgText = collect($modern->sections())->flatMap(fn ($section) => $section['lines'])->firstWhere('label', 'Electrocardiogram results')['text'] ?? '';
+    expect($ecgText)->toContain('Atrial fibrillation')
+        ->toContain('Rate = 110')
+        ->toContain('RBBB')
+        ->toContain('IVCD')
+        ->toContain('Acute Myocardial Infarction STEMI (Inferior, RV infarction)')
+        ->toContain('PVC noted');
+
+    $legacy = ProcedureReport::for('discharge', [
+        'ecg_normal' => '1',
+        'ecg_sinus' => '1',
+        'ecg_ami' => '1',
+        'ecg_mi' => '1',
+        'ecg_ecg_mi_location_antroseptal' => '1',
+        'ecg_nssttc' => '1',
+    ]);
+    $legacyText = collect($legacy->sections())->flatMap(fn ($section) => $section['lines'])->firstWhere('label', 'Electrocardiogram results')['text'] ?? '';
+    expect($legacyText)->toContain('Sinus Rhythm')
+        ->toContain('Non-specific ST-T changes')
+        ->toContain('Acute Myocardial Infarction STEMI (Anteroseptal)');
+});
