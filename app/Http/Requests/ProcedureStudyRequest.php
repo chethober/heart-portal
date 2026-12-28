@@ -78,10 +78,21 @@ class ProcedureStudyRequest extends FormRequest
      */
     public function studyAttributes(): array
     {
+        $fields = $this->fields();
         $values = [];
+        $hidden = [];
+        $study = $this->study();
 
-        foreach ($this->fields() as $name => $field) {
-            $value = $this->validated($name);
+        foreach ($fields as $name => $field) {
+            $displayHidden = (isset($field['display_if']) && (string) ($values[$field['display_if'][0]] ?? '') !== $field['display_if'][1])
+                || (isset($field['show_if']) && ($hidden[$field['show_if'][0]] ?? false));
+            $hidden[$name] = $displayHidden;
+
+            if ($displayHidden && ! $this->exists($name) && $study !== null) {
+                $value = $study->getAttribute($name);
+            } else {
+                $value = $this->validated($name);
+            }
 
             if (isset($field['show_if']) && (string) ($values[$field['show_if'][0]] ?? '') !== $field['show_if'][1]) {
                 $value = null;

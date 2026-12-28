@@ -41,6 +41,7 @@ final class AngioplastyReport extends ProcedureReport
         ];
 
         foreach (self::TERRITORIES as $t) {
+            $this->consume("{$t}_description_mode");
             if ($territory = $this->territory($t)) {
                 $sections[] = self::section(__('PCI on :territory', ['territory' => $territory]), $this->intervention($t));
             }
@@ -130,10 +131,23 @@ final class AngioplastyReport extends ProcedureReport
      */
     private function intervention(string $t): array
     {
-        $tools = $this->join([
-            ($catheter = $this->choiceOrOther("{$t}_guiding_catheters_name1", "{$t}_other_guiding_catheters_name1")) ? "{$catheter} guiding catheter" : null,
-            ($wire = $this->choiceOrOther("{$t}_guide_wires_name1", "{$t}_other_guide_wires_name1")) ? "{$wire} guide wire" : null,
-        ], ' and ');
+        $manual = $this->is("{$t}_description_mode", 'manual');
+        if ($manual) {
+            $this->consume(
+                "{$t}_guiding_catheters_name1",
+                "{$t}_other_guiding_catheters_name1",
+                "{$t}_guide_wires_name1",
+                "{$t}_other_guide_wires_name1",
+            );
+            $procedureLine = self::line(__('Description of procedure'), $this->text("{$t}_description_manual"));
+        } else {
+            $this->consume("{$t}_description_manual");
+            $tools = $this->join([
+                ($catheter = $this->choiceOrOther("{$t}_guiding_catheters_name1", "{$t}_other_guiding_catheters_name1")) ? "{$catheter} guiding catheter" : null,
+                ($wire = $this->choiceOrOther("{$t}_guide_wires_name1", "{$t}_other_guide_wires_name1")) ? "{$wire} guide wire" : null,
+            ], ' and ');
+            $procedureLine = self::line(__('Equipment'), $tools !== '' ? ucfirst($tools).'.' : null);
+        }
 
         $lesion = [
             $this->text("{$t}_description_of_lesion"),
@@ -145,7 +159,7 @@ final class AngioplastyReport extends ProcedureReport
         ];
 
         $lines = [
-            self::line(__('Equipment'), $tools !== '' ? ucfirst($tools).'.' : null),
+            $procedureLine,
             self::line(__('Lesion'), $this->join($lesion) ?: null),
             self::line(__('Aspiration thrombectomy'), $this->yes("{$t}_aspiration_thrombectomy") ? self::sentence($this->text("{$t}_name_of_device") ?? __('Done')) : null),
             self::line(__('Predilation'), $this->balloon($t, "{$t}_predilatation", 'pre')),

@@ -426,11 +426,27 @@ final class DischargeReport extends ProcedureReport
         if (($rate = $this->text('ecg_ecg_hr')) !== null) {
             $parts[] = "Rate = {$rate}";
         }
-        $parts = [...$parts, ...$this->yesCaptions(['ecg_nssttc', 'ecg_omi', 'ecg_lbbb', 'ecg_rbbb'])];
-        if ($this->yes('ecg_ami')) {
+
+        $finding = $this->raw('ecg_ischemic_finding');
+        if ($finding !== null) {
+            $this->consume('ecg_ischemic_finding', 'ecg_ischemic', 'ecg_nssttc', 'ecg_ami', 'ecg_omi', 'ecg_mi');
             $locations = $this->yesCaptions(['ecg_ecg_mi_location_inf', 'ecg_ecg_mi_location_antroseptal', 'ecg_ecg_mi_location_antrolateral', 'ecg_ecg_mi_location_extant', 'ecg_ecg_mi_location_post', 'ecg_ecg_mi_location_rv']);
-            $parts[] = $this->join([$this->caption('ecg_ami'), $this->text('ecg_mi'), $locations ? '('.$this->join($locations, ', ').')' : null], ' ');
+            $parts = [...$parts, ...$this->yesCaptions(['ecg_lbbb', 'ecg_rbbb', 'ecg_ivcd'])];
+            match ((string) $finding) {
+                'nssttc' => $parts[] = $this->fields['ecg_nssttc']['label'],
+                'omi' => $parts[] = $this->fields['ecg_omi']['label'],
+                'stemi' => $parts[] = $this->join([$this->fields['ecg_ami']['label'], 'STEMI', $locations ? '('.$this->join($locations, ', ').')' : null], ' '),
+                'nstemi' => $parts[] = $this->join([$this->fields['ecg_ami']['label'], 'NSTEMI'], ' '),
+                default => null,
+            };
+        } else {
+            $parts = [...$parts, ...$this->yesCaptions(['ecg_nssttc', 'ecg_omi', 'ecg_lbbb', 'ecg_rbbb', 'ecg_ivcd'])];
+            if ($this->yes('ecg_ami')) {
+                $locations = $this->yesCaptions(['ecg_ecg_mi_location_inf', 'ecg_ecg_mi_location_antroseptal', 'ecg_ecg_mi_location_antrolateral', 'ecg_ecg_mi_location_extant', 'ecg_ecg_mi_location_post', 'ecg_ecg_mi_location_rv']);
+                $parts[] = $this->join([$this->caption('ecg_ami'), $this->text('ecg_mi'), $locations ? '('.$this->join($locations, ', ').')' : null], ' ');
+            }
         }
+
         $parts[] = $this->text('ecg_other');
 
         return $this->join($parts, ', ') ?: null;

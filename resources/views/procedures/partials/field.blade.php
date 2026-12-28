@@ -61,7 +61,7 @@
                 @if ($sources !== [])
                     @include('procedures.partials.procedure-extract', ['sources' => $sources])
                 @endif
-                <textarea id="f-{{ $name }}" name="{{ $name }}" @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif style="min-height: 60px">{{ $value($name) }}</textarea>
+                <textarea id="f-{{ $name }}" name="{{ $name }}" @if (! empty($field['placeholder'])) placeholder="{{ $field['placeholder'] }}" @endif @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif style="min-height: 60px">{{ $value($name) }}</textarea>
                 @break
             @case('number')
                 <input id="f-{{ $name }}" type="number" step="any" name="{{ $name }}" value="{{ $value($name) }}" @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif {!! $model($name) !!}>
@@ -81,7 +81,7 @@
                         <input type="text" x-model="b" x-on:input="sync()" placeholder="18" class="no-voice" aria-label="{{ $field['label'] }} (2)">
                     </div>
                 @else
-                    <input id="f-{{ $name }}" type="text" name="{{ $name }}" value="{{ $value($name) }}" @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif {!! $model($name) !!}>
+                    <input id="f-{{ $name }}" type="text" name="{{ $name }}" value="{{ $value($name) }}" @if (! empty($field['placeholder'])) placeholder="{{ $field['placeholder'] }}" @endif @if ($hideLabel ?? false) aria-label="{{ $field['label'] }}" @endif {!! $model($name) !!}>
                 @endif
         @endswitch
     @endif

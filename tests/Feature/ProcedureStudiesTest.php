@@ -416,7 +416,7 @@ test('the angioplasty form places the description of lesion button in the first 
         $territoryPos = strpos($html, "name=\"t{$n}_territory_of_intervention\"");
         $btnPos = strpos($html, '<span>description of lesion <span class="disclosure-count"', $territoryPos);
         $panelPos = strpos($html, 'class="collapse-panel"', $btnPos);
-        $nextGroupPos = strpos($html, "name=\"t{$n}_guiding_catheters_name1\"", $panelPos);
+        $nextGroupPos = strpos($html, "name=\"t{$n}_description_mode\"", $panelPos);
 
         expect($territoryPos)->not->toBeFalse()
             ->and($btnPos)->toBeGreaterThan($territoryPos)
@@ -529,19 +529,28 @@ test('the angioplasty form arranges pre dilatation, stent1, stent2, stent3 and p
         ->assertSee('Performed with balloon (NC Quantum, 3.5x12, 18 ATM).');
 });
 
-test('the angioplasty bifurcating lesion fields are folded behind a button', function () {
+test('the angioplasty bifurcating lesion fields are in territory 1\'s adjunctive disclosure bar only', function () {
     $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
 
-    // Territory 3 has no bifurcation fields.
-    expect(substr_count($html, '<span>Bifurcating lesion <span class="disclosure-count"'))->toBe(2);
+    // Only territory 1 has bifurcation fields; territory 2 is retired and territory 3 has none.
+    expect(substr_count($html, '<span>Bifurcating lesion <span class="disclosure-count"'))->toBe(1)
+        ->and($html)->not->toContain('class="disclosure-part"')
+        ->and($html)->not->toContain('name="t2_BifurcationStenting"');
 
-    $start = strpos($html, '<span>Bifurcating lesion <span class="disclosure-count"');
-    $panel = substr($html, $start, strpos($html, 'name="t1_Result_Of_PCI_1"', $start) - $start);
+    $sec1Start = strpos($html, '<div id="sec-1"');
+    $sec1End = strpos($html, '<div id="sec-2"', $sec1Start);
+    $sec1 = substr($html, $sec1Start, $sec1End - $sec1Start);
+
+    $btnPos = strpos($sec1, '<span>Bifurcating lesion <span class="disclosure-count"');
+    $fieldPos = strpos($sec1, 'name="t1_Bifurcatinglesion"');
+    $panelStart = strrpos(substr($sec1, 0, $fieldPos), '<div class="collapse-panel"');
+    $panel = substr($sec1, $panelStart, strpos($sec1, 'name="t1_Result_Of_PCI_1"', $panelStart) - $panelStart);
+
     foreach (['t1_Bifurcatinglesion', 't1_Bifurcation_Stenting_Site', 't1_BifurcationStenting', 't1_nameTechnique', 't1_finalKBS'] as $field) {
         expect($panel)->toContain("name=\"{$field}\"");
     }
-    expect($panel)->toContain('x-show="open"')->not->toContain('name="t1_post_BalloonName"')->not->toContain('name="t1_Result_Of_PCI_1"');
-    expect(strpos($html, 'name="t1_post_BalloonName"'))->toBeLessThan($start);
+    expect($panel)->toContain('x-show="active ===')->not->toContain('name="t1_post_BalloonName"')->not->toContain('name="t1_Result_Of_PCI_1"');
+    expect(strpos($sec1, 'name="t1_post_BalloonName"'))->toBeLessThan($btnPos);
 });
 
 test('the angioplasty form removes duplicate titles and aligns the description of lesion button', function () {
@@ -551,14 +560,15 @@ test('the angioplasty form removes duplicate titles and aligns the description o
     foreach (['angioplasty', 'territory of intervention1', 'territory of intervention2', 'territory of intervention3'] as $title) {
         expect($html)->not->toContain('<div class="form-section-header">'.$title.'</div>');
     }
-    // Abbreviated complication tabs keep their full section headers.
+    // Abbreviated complication and entrance/exit tabs keep their full section headers.
     expect($html)
         ->toContain('<div class="form-section-header">Vessel Complication</div>')
-        ->toContain('<div class="form-section-header">PCI induced Complication</div>');
+        ->toContain('<div class="form-section-header">Entrance / Exit</div>')
+        ->not->toContain('<div class="form-section-header">PCI induced Complication</div>');
 
     // Duplicate group headings are hidden.
     expect($html)
-        ->not->toContain('>PCI induced Complication:</div>')
+        ->not->toContain('>description of procedure</div>')
         ->not->toContain('>Result of pci</div>');
 
     // Repeated inner labels inside disclosures are replaced with spacers + aria-label.
@@ -577,11 +587,11 @@ test('the angioplasty form removes duplicate titles and aligns the description o
     expect(substr_count($html, '<div class="field inline-disclosure-field">'))->toBe(3);
 });
 
-test('the angioplasty complications have their own Comp and PCI R. Comp tabs after the territory tabs', function () {
+test('the angioplasty complications merge into one Comp tab with five bar buttons followed by Ent/Exit', function () {
     $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
 
     preg_match_all('/<span class="btn-abbr">([^<]*)<\/span>/', $html, $tabs);
-    expect($tabs[1])->toBe(['angioplasty', 'territory of intervention1', 'territory of intervention2', 'territory of intervention3', 'Comp', 'PCI R. Comp']);
+    expect($tabs[1])->toBe(['angioplasty', 'territory of intervention1', 'territory of intervention2', 'territory of intervention3', 'Comp', 'Ent/Exit']);
 
     $section = function (int $index) use ($html): string {
         $start = strpos($html, "<div id=\"sec-{$index}\"");
@@ -591,19 +601,46 @@ test('the angioplasty complications have their own Comp and PCI R. Comp tabs aft
     };
     $vessel = ['no_reflow', 'stentThrombosis', 'vesselDissection', 'vesselPerforation', 'othervesselcomplication', 'VesselComplicationAction', 'VesselComplicationResult'];
     $pci = ['pci_Cardiogenic_shock', 'pci_Tamponade', 'pci_Emergent_CABG', 'pci_management_complication'];
+    $death = ['Death_During_procedure', 'Cause_death', 'DateOf_Date_death', 'time_death'];
+    $entExit = ['DateOf_entrance_date', 'entrance_time', 'DateOf_exit_date', 'exit_time'];
 
-    expect($section(4))->toContain('Vessel Complication');
+    $comp = $section(4);
+    $barStart = strpos($comp, '<div class="collapse-bar">');
+    $barEnd = strpos($comp, '<div class="collapse-panel"', $barStart);
+    $bar = substr($comp, $barStart, $barEnd - $barStart);
+
+    $positions = [];
+    foreach (['territory of intervention1', 'territory of intervention2', 'territory of intervention3', 'PCI R. Comp', 'Death During procedure'] as $label) {
+        $pos = strpos($bar, "<span>{$label} <span class=\"disclosure-count\"");
+        expect($pos)->not->toBeFalse();
+        $positions[] = $pos;
+    }
+    expect($positions)->toBe(collect($positions)->sort()->values()->all())
+        ->and($comp)->toContain('Vessel Complication')
+        ->and($comp)->toContain('active: null');
+
     foreach ([1, 2, 3] as $n) {
         expect($section($n))->not->toContain('_no_reflow"')->not->toContain("t{$n}_VesselComplicationResult");
         foreach ($vessel as $field) {
-            expect($section(4))->toContain("name=\"t{$n}_{$field}\"");
+            expect($comp)->toContain("name=\"t{$n}_{$field}\"");
         }
     }
-    foreach ($pci as $field) {
-        expect($section(5))->toContain("name=\"{$field}\"")->and($section(3))->not->toContain("name=\"{$field}\"")->and($section(4))->not->toContain("name=\"{$field}\"");
+    foreach ([...$pci, ...$death] as $field) {
+        expect($comp)->toContain("name=\"{$field}\"")->and($section(3))->not->toContain("name=\"{$field}\"");
     }
-    // What stays in the territories' last tab is not a complication.
-    expect($section(3))->toContain('name="pci_Description_PCI"')->and($section(5))->not->toContain('name="pci_Description_PCI"');
+
+    // Territory 3 ends after Result Of PCI details; retired trailing fields are not on the form.
+    foreach (['t3_other_Result_Of_PCI_1', 't3_inabilityCatheterEngagment', 't3_other_unsuccessful_PCl'] as $kept) {
+        expect($section(3))->toContain("name=\"{$kept}\"");
+    }
+    foreach (['pci_Description_PCI', 'pci_CREATININE', 'pci_HB', 'Physician_name', 'Nurse_name', 'recommendation', 'other_explanations'] as $retired) {
+        expect($html)->not->toContain("name=\"{$retired}\"");
+    }
+
+    // New Entrance / Exit tab right after Comp holds the 4 Entrance/Exit fields.
+    foreach ($entExit as $field) {
+        expect($section(5))->toContain("name=\"{$field}\"")->and($section(3))->not->toContain("name=\"{$field}\"");
+    }
 });
 
 test('the angioplasty indications are checkboxes, ticked only for Yes', function () {
@@ -780,7 +817,7 @@ test('the angiography grafts section arranges all X on Y buttons in the first ro
     }
 });
 
-test('the angioplasty form puts technical details in one row, procedure medications as checkboxes, adjunctive fields before bifurcation, and split stent size inputs', function () {
+test('the angioplasty form puts technical details in one row, procedure medications as checkboxes, adjunctive and bifurcation in one disclosure bar, and split stent size inputs', function () {
     $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
 
     expect($html)->toContain('data-max-cols="6" data-min-width="140"');
@@ -789,14 +826,27 @@ test('the angioplasty form puts technical details in one row, procedure medicati
         expect($html)->toMatch('/<input type="checkbox" name="'.$med.'" value="1"/');
     }
 
-    foreach ([1, 2] as $n) {
-        $postPos = strpos($html, "name=\"t{$n}_post_BalloonName\"");
-        $aspPos = strpos($html, "name=\"t{$n}_aspiration_thrombectomy\"");
-        $balPos = strpos($html, "name=\"t{$n}_balloon_angioplasty\"");
-        $bifPos = strpos($html, '<span>Bifurcating lesion <span class="disclosure-count"', $postPos);
-        expect($aspPos)->toBeGreaterThan($postPos)
-            ->and($balPos)->toBeGreaterThan($aspPos)
-            ->and($bifPos)->toBeGreaterThan($balPos);
+    foreach ([1, 2, 3] as $n) {
+        $start = strpos($html, "<div id=\"sec-{$n}\"");
+        $end = strpos($html, '<div id="sec-'.($n + 1).'"', $start) ?: strpos($html, '<div class="controls">', $start);
+        $sec = substr($html, $start, $end - $start);
+
+        $postPos = strpos($sec, "name=\"t{$n}_post_BalloonName\"");
+        $adjBarPos = strpos($sec, '<div class="collapse-bar">', $postPos);
+        $adjPanelPos = strpos($sec, '<div class="collapse-panel"', $adjBarPos);
+        $adjBar = substr($sec, $adjBarPos, $adjPanelPos - $adjBarPos);
+
+        $aspBtn = strpos($adjBar, '<span>aspiration thrombectomy <span class="disclosure-count"');
+        $balBtn = strpos($adjBar, '<span>Balloon only angioplasty <span class="disclosure-count"');
+        expect($aspBtn)->not->toBeFalse()
+            ->and($balBtn)->toBeGreaterThan($aspBtn);
+
+        if ($n === 1) {
+            $bifBtn = strpos($adjBar, '<span>Bifurcating lesion <span class="disclosure-count"');
+            expect($bifBtn)->toBeGreaterThan($balBtn);
+        } else {
+            expect($adjBar)->not->toContain('Bifurcating lesion');
+        }
     }
 
     expect($html)->toContain('class="dimensions-field"')
@@ -809,7 +859,7 @@ test('the angioplasty form puts technical details in one row, procedure medicati
     expect($study->t1_stentSize)->toBe('3.0×18');
 });
 
-test('the discharge Tx section shows always-visible text fields per procedure without reveal toggles', function () {
+test('the discharge Tx section shows always-visible text fields per procedure without reveal toggles and spells ablation arrhythmia', function () {
     $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'discharge'))->assertOk()->getContent();
 
     $txStart = strpos($html, '<div class="form-section-header">In-hospital Procedures &amp; Treatment</div>');
@@ -817,7 +867,9 @@ test('the discharge Tx section shows always-visible text fields per procedure wi
     $tx = substr($html, $txStart, $txEnd - $txStart);
 
     expect($tx)->not->toContain('cx-group-dropdown')
-        ->not->toContain('x-show="v[');
+        ->not->toContain('x-show="v[')
+        ->toContain('ablation arrhythmia')
+        ->not->toContain('ablation arythmie');
 
     foreach (['medication_treatment', 'angiography_coroners', 'angioplasty_coroners', 'heart_katetrism', 'heart_device', 'ablationArythmie'] as $toggle) {
         expect($tx)->not->toContain("name=\"{$toggle}\"");
@@ -840,16 +892,20 @@ test('the discharge Tx section shows always-visible text fields per procedure wi
         ...$payload,
         'angiography_coronersFor' => 'Normal coronary arteries',
         'medication_treatmentFor' => 'ASA, Atorvastatin',
+        'ablationArythmieFor' => 'SVT ablation',
     ])->assertSessionHasNoErrors()->assertRedirect();
 
     $study = DischargeStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
     expect($study->angiography_coronersFor)->toBe('Normal coronary arteries')
-        ->and($study->medication_treatmentFor)->toBe('ASA, Atorvastatin');
+        ->and($study->medication_treatmentFor)->toBe('ASA, Atorvastatin')
+        ->and($study->ablationArythmieFor)->toBe('SVT ablation');
 
     $this->actingAs($this->nurse)->get("/dashboard/procedures/discharge/{$study->id}")
         ->assertOk()
         ->assertSee('Normal coronary arteries')
-        ->assertSee('ASA, Atorvastatin');
+        ->assertSee('ASA, Atorvastatin')
+        ->assertSee('ablation arrhythmia')
+        ->assertSee('SVT ablation');
 });
 
 test('the discharge Meds drug directions follow the system language', function () {
@@ -917,22 +973,21 @@ test('the angioplasty form shows other interventions next to Result Of PCI, save
         ->and(substr_count($reportHtml, 'Rotablation done'))->toBe(1);
 });
 
-test('the angioplasty form offers provisional as a bifurcation technique on t1 and t2', function () {
+test('the angioplasty form offers provisional as a bifurcation technique on t1 and keeps legacy t2 bifurcation values', function () {
     $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
 
-    foreach ([1, 2] as $n) {
-        $start = strpos($html, "name=\"t{$n}_nameTechnique\"");
-        $select = preg_replace('/\s+>/', '>', substr($html, $start, strpos($html, '</select>', $start) - $start));
-        expect($select)
-            ->toContain('<option value="1">Minicrush</option>')
-            ->toContain('<option value="2">DKC</option>')
-            ->toContain('<option value="3">culotte</option>')
-            ->toContain('<option value="4">SKS</option>')
-            ->toContain('<option value="5">V-Stenting</option>')
-            ->toContain('<option value="6">T-Stenting</option>')
-            ->toContain('<option value="7">provisional</option>')
-            ->toContain('<option value="99">others</option>');
-    }
+    $start = strpos($html, 'name="t1_nameTechnique"');
+    $select = preg_replace('/\s+>/', '>', substr($html, $start, strpos($html, '</select>', $start) - $start));
+    expect($select)
+        ->toContain('<option value="1">Minicrush</option>')
+        ->toContain('<option value="2">DKC</option>')
+        ->toContain('<option value="3">culotte</option>')
+        ->toContain('<option value="4">SKS</option>')
+        ->toContain('<option value="5">V-Stenting</option>')
+        ->toContain('<option value="6">T-Stenting</option>')
+        ->toContain('<option value="7">provisional</option>')
+        ->toContain('<option value="99">others</option>')
+        ->and($html)->not->toContain('name="t2_nameTechnique"');
 
     [$payload] = procedurePayload('angioplasty');
     $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [
@@ -941,17 +996,436 @@ test('the angioplasty form offers provisional as a bifurcation technique on t1 a
         't1_BifurcationStenting' => '1',
         't1_nameTechnique' => '7',
         't2_territory_of_intervention' => '3',
-        't2_BifurcationStenting' => '1',
-        't2_nameTechnique' => '7',
     ])->assertSessionHasNoErrors()->assertRedirect();
 
     $study = AngioplastyStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    $study->forceFill(['t2_BifurcationStenting' => '1', 't2_nameTechnique' => '7'])->save();
+
+    // Editing through the form preserves retired t2 bifurcation fields.
+    $this->actingAs($this->nurse)->put("/dashboard/procedures/angioplasty/{$study->id}", [
+        ...$payload,
+        't1_territory_of_intervention' => '2',
+        't1_BifurcationStenting' => '1',
+        't1_nameTechnique' => '7',
+        't2_territory_of_intervention' => '3',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study->refresh();
     expect($study->t1_nameTechnique)->toBe('7')
+        ->and($study->t2_BifurcationStenting)->toBe('1')
         ->and($study->t2_nameTechnique)->toBe('7');
 
     $editHtml = $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}/edit")->assertOk()->getContent();
-    expect(substr_count($editHtml, '<option value="7" selected>provisional</option>'))->toBe(2);
+    expect(substr_count($editHtml, '<option value="7" selected>provisional</option>'))->toBe(1);
 
     $reportHtml = $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}")->assertOk()->getContent();
     expect(substr_count($reportHtml, 'provisional technique'))->toBe(2);
+});
+
+test('angioplasty description of procedure supports Auto/Manual mode without erasing hidden values on switch', function () {
+    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
+
+    foreach ([1, 2, 3] as $n) {
+        expect($html)
+            ->toContain("name=\"t{$n}_description_mode\"")
+            ->toMatch("/<select id=\"f-t{$n}_description_mode\"[^>]*>.*?<option value=\"auto\" selected>Auto<\/option>.*?<option value=\"manual\"[^>]*>Manual<\/option>/s")
+            ->toContain("name=\"t{$n}_description_manual\"")
+            ->toContain('placeholder="Description of procedure"')
+            ->toContain("x-show=\"v[&#039;t{$n}_description_mode&#039;] === &#039;manual&#039;\"")
+            ->toContain("x-show=\"v[&#039;t{$n}_description_mode&#039;] === &#039;auto&#039;\"");
+    }
+
+    [$payload] = procedurePayload('angioplasty');
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [
+        ...$payload,
+        't1_territory_of_intervention' => '2',
+        't1_description_mode' => 'auto',
+        't1_guiding_catheters_name1' => '99',
+        't1_other_guiding_catheters_name1' => 'AL2',
+        't1_guide_wires_name1' => '1',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study = AngioplastyStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    expect($study->t1_description_mode)->toBe('auto')
+        ->and($study->t1_guiding_catheters_name1)->toBe('99')
+        ->and($study->t1_other_guiding_catheters_name1)->toBe('AL2');
+
+    // Switch to Manual omitting hidden Auto fields: Auto values must be preserved.
+    $this->actingAs($this->nurse)->put("/dashboard/procedures/angioplasty/{$study->id}", [
+        ...$payload,
+        't1_territory_of_intervention' => '2',
+        't1_description_mode' => 'manual',
+        't1_description_manual' => 'Manual narrative text',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study->refresh();
+    expect($study->t1_description_mode)->toBe('manual')
+        ->and($study->t1_description_manual)->toBe('Manual narrative text')
+        ->and($study->t1_guiding_catheters_name1)->toBe('99')
+        ->and($study->t1_other_guiding_catheters_name1)->toBe('AL2')
+        ->and($study->t1_guide_wires_name1)->toBe('1');
+
+    $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}")
+        ->assertOk()
+        ->assertSee('Manual narrative text')
+        ->assertDontSee('AL2 guiding catheter');
+
+    // Switch back to Auto omitting hidden Manual text: Manual value must still be preserved.
+    $this->actingAs($this->nurse)->put("/dashboard/procedures/angioplasty/{$study->id}", [
+        ...$payload,
+        't1_territory_of_intervention' => '2',
+        't1_description_mode' => 'auto',
+        't1_guiding_catheters_name1' => '99',
+        't1_other_guiding_catheters_name1' => 'AL2',
+        't1_guide_wires_name1' => '1',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study->refresh();
+    expect($study->t1_description_mode)->toBe('auto')
+        ->and($study->t1_description_manual)->toBe('Manual narrative text');
+
+    $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}")
+        ->assertOk()
+        ->assertSee('AL2 guiding catheter and BMW guide wire.')
+        ->assertDontSee('Manual narrative text');
+});
+
+test('angioplasty guiding catheter is a dropdown with typo fixed and both other inputs sit as sibling cells beside their parent', function () {
+    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
+
+    expect($html)->not->toContain('guiding catheter(s) namew');
+
+    foreach ([1, 2, 3] as $n) {
+        expect($html)
+            ->toMatch("/<select id=\"f-t{$n}_guiding_catheters_name1\"[^>]*data-widget=\"dropdown\"/")
+            ->toContain("<label for=\"f-t{$n}_guiding_catheters_name1\">guiding catheter(s) name</label>");
+
+        foreach (['guiding_catheters_name1', 'guide_wires_name1'] as $parent) {
+            $otherPos = strpos($html, "name=\"t{$n}_other_{$parent}\"");
+            $wrapperStart = strrpos(substr($html, 0, $otherPos), '<div class="field');
+            $wrapperTag = substr($html, $wrapperStart, strpos($html, '>', $wrapperStart) - $wrapperStart + 1);
+            expect($wrapperTag)->not->toContain('is-sub')
+                ->and($wrapperTag)->toContain("v[&#039;t{$n}_{$parent}&#039;] === &#039;99&#039;");
+        }
+    }
+
+    [$payload] = procedurePayload('angioplasty');
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [
+        ...$payload,
+        't1_territory_of_intervention' => '2',
+        't1_guiding_catheters_name1' => '99',
+        't1_other_guiding_catheters_name1' => 'EBU 3.5',
+        't1_guide_wires_name1' => '99',
+        't1_other_guide_wires_name1' => 'Sion blue',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study = AngioplastyStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    expect($study->t1_other_guiding_catheters_name1)->toBe('EBU 3.5')
+        ->and($study->t1_other_guide_wires_name1)->toBe('Sion blue');
+
+    $this->actingAs($this->nurse)->put("/dashboard/procedures/angioplasty/{$study->id}", [
+        ...$payload,
+        't1_territory_of_intervention' => '2',
+        't1_guiding_catheters_name1' => '1',
+        't1_other_guiding_catheters_name1' => 'EBU 3.5',
+        't1_guide_wires_name1' => '1',
+        't1_other_guide_wires_name1' => 'Sion blue',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    expect($study->fresh()->t1_other_guiding_catheters_name1)->toBeNull()
+        ->and($study->fresh()->t1_other_guide_wires_name1)->toBeNull();
+});
+
+test('angioplasty stent locations use one multi-option dropdown per stent on a single row while keeping overlapping unchanged', function () {
+    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angioplasty'))->assertOk()->getContent();
+
+    expect(substr_count($html, '<label>stent location</label>'))->toBe(9)
+        ->and(substr_count($html, 'class="cx-dropdown cx-group-dropdown"'))->toBe(9);
+
+    foreach ([1, 2, 3] as $t) {
+        foreach ([1, 2, 3] as $s) {
+            $firstPos = strpos($html, "name=\"t{$t}_stentType{$s}\"");
+            $panelStart = strrpos(substr($html, 0, $firstPos), '<div class="collapse-panel"');
+            $panelEnd = strpos($html, '<div class="collapse-panel"', $firstPos) ?: strpos($html, 'name="t'.$t.'_post_BalloonName"', $firstPos);
+            $panel = substr($html, $panelStart, $panelEnd - $panelStart);
+
+            expect($panel)->toContain('<div class="row" data-max-cols="6" data-min-width="140">')
+                ->toContain('<div class="cx-dropdown cx-group-dropdown"');
+
+            foreach (['osteoproximal', 'proximal', 'MidPart', 'distalPart'] as $loc) {
+                expect($panel)->toContain("<input type=\"checkbox\" name=\"t{$t}_s{$s}_{$loc}\" value=\"1\"");
+            }
+            if ($s > 1) {
+                expect($panel)->toContain("<select id=\"f-t{$t}_s{$s}_stentOverlapping\" name=\"t{$t}_s{$s}_stentOverlapping\"");
+            }
+        }
+    }
+
+    [$payload] = procedurePayload('angioplasty');
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [
+        ...$payload,
+        't1_territory_of_intervention' => '2',
+        't1_stentType1' => '2',
+        't1_s1_osteoproximal' => '1',
+        't1_s1_proximal' => '1',
+        't1_s1_MidPart' => '1',
+        't1_s1_distalPart' => '1',
+        't1_stentType2' => '2',
+        't1_s2_stentOverlapping' => '1',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study = AngioplastyStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    expect($study->only('t1_s1_osteoproximal', 't1_s1_proximal', 't1_s1_MidPart', 't1_s1_distalPart', 't1_s2_stentOverlapping'))
+        ->toBe([
+            't1_s1_osteoproximal' => '1',
+            't1_s1_proximal' => '1',
+            't1_s1_MidPart' => '1',
+            't1_s1_distalPart' => '1',
+            't1_s2_stentOverlapping' => '1',
+        ]);
+
+    $editHtml = $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}/edit")->assertOk()->getContent();
+    foreach (['osteoproximal', 'proximal', 'MidPart', 'distalPart'] as $loc) {
+        expect($editHtml)->toContain("<input type=\"checkbox\" name=\"t1_s1_{$loc}\" value=\"1\" checked");
+    }
+
+    $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}")
+        ->assertOk()
+        ->assertSee('osteoproximal, proximal, MidPart, distal Part')
+        ->assertSee('with stent overlapping');
+});
+
+test('angioplasty retired trailing fields are preserved on edit and Comp plus Ent/Exit tabs save properly', function () {
+    [$payload] = procedurePayload('angioplasty');
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/angioplasty', [
+        ...$payload,
+        't1_no_reflow' => '1',
+        'pci_Cardiogenic_shock' => '1',
+        'Death_During_procedure' => '1',
+        'Cause_death' => 'Refractory shock',
+        'DateOf_Date_death' => '1405/07/09',
+        'time_death' => '11:30',
+        'DateOf_entrance_date' => '1405/07/09',
+        'entrance_time' => '08:00',
+        'DateOf_exit_date' => '1405/07/09',
+        'exit_time' => '09:45',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study = AngioplastyStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    $study->forceFill([
+        'pci_Description_PCI' => 'Old PCI description',
+        'pci_CREATININE' => 1.5,
+        'pci_HB' => 12.1,
+        'Physician_name' => 'Dr. Retired',
+        'Nurse_name' => 'Nurse Retired',
+        'recommendation' => 'Old rec',
+        'other_explanations' => 'Old explanation',
+    ])->save();
+
+    $this->actingAs($this->nurse)->put("/dashboard/procedures/angioplasty/{$study->id}", [
+        ...$payload,
+        't1_no_reflow' => '1',
+        'pci_Cardiogenic_shock' => '1',
+        'Death_During_procedure' => '1',
+        'Cause_death' => 'Refractory shock',
+        'DateOf_Date_death' => '1405/07/09',
+        'time_death' => '11:30',
+        'DateOf_entrance_date' => '1405/07/09',
+        'entrance_time' => '08:00',
+        'DateOf_exit_date' => '1405/07/09',
+        'exit_time' => '09:45',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $fresh = $study->fresh();
+    expect($fresh->pci_Description_PCI)->toBe('Old PCI description')
+        ->and($fresh->pci_CREATININE)->toBe(1.5)
+        ->and($fresh->pci_HB)->toBe(12.1)
+        ->and($fresh->Physician_name)->toBe('Dr. Retired')
+        ->and($fresh->Nurse_name)->toBe('Nurse Retired')
+        ->and($fresh->recommendation)->toBe('Old rec')
+        ->and($fresh->other_explanations)->toBe('Old explanation')
+        ->and($fresh->Cause_death)->toBe('Refractory shock')
+        ->and($fresh->entrance_time)->toBe('08:00')
+        ->and($fresh->exit_time)->toBe('09:45');
+
+    $this->actingAs($this->nurse)->get("/dashboard/procedures/angioplasty/{$study->id}")
+        ->assertOk()
+        ->assertSee('Old PCI description')
+        ->assertSee('Dr. Retired')
+        ->assertSee('Refractory shock')
+        ->assertSee('1405/07/09 08:00')
+        ->assertSee('1405/07/09 09:45');
+});
+
+test('the discharge ECG tab arranges the 5 rows with rhythm sinus/other, IVCD, ischemic finding and STEMI locations', function () {
+    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'discharge'))->assertOk()->getContent();
+
+    $start = strpos($html, '<div class="form-section-header">Echo &amp; ECG</div>');
+    $end = strpos($html, 'name="ef"', $start);
+    $ecg = substr($html, $start, $end - $start);
+
+    $ordered = [
+        'name="ecg_normal"',
+        'name="ecg_sinus"',
+        'name="ecg_other_rhythm"',
+        'name="ecg_ecg_hr"',
+        'name="ecg_lbbb"',
+        'name="ecg_rbbb"',
+        'name="ecg_ivcd"',
+        'name="ecg_ischemic_finding"',
+        'name="ecg_ecg_mi_location_inf"',
+        'name="ecg_ecg_mi_location_antroseptal"',
+        'name="ecg_ecg_mi_location_antrolateral"',
+        'name="ecg_ecg_mi_location_extant"',
+        'name="ecg_ecg_mi_location_post"',
+        'name="ecg_ecg_mi_location_rv"',
+        'name="ecg_other"',
+    ];
+    $lastPos = -1;
+    foreach ($ordered as $needle) {
+        $pos = strpos($ecg, $needle);
+        expect($pos)->not->toBeFalse("Missing {$needle}")->and($pos)->toBeGreaterThan($lastPos);
+        $lastPos = $pos;
+    }
+
+    expect($ecg)->toContain('<label for="f-ecg_normal">Abnormal ECG</label>')
+        ->toContain('<label for="f-ecg_sinus">rhythm</label>')
+        ->toContain('<option value="1" >sinus</option>')
+        ->toContain('<option value="0" >other</option>')
+        ->toContain('<label for="f-ecg_ivcd">IVCD</label>')
+        ->toContain('<label for="f-ecg_ischemic_finding">ischemic finding</label>')
+        ->toContain('STEMI')
+        ->not->toContain('name="ecg_ischemic"')
+        ->not->toContain('name="ecg_ami"')
+        ->not->toContain('name="ecg_mi"');
+
+    // other rhythm sits beside rhythm on the same row (not .is-sub).
+    $otherRhythmPos = strpos($ecg, 'name="ecg_other_rhythm"');
+    $wrapperStart = strrpos(substr($ecg, 0, $otherRhythmPos), '<div class="field');
+    $wrapperTag = substr($ecg, $wrapperStart, strpos($ecg, '>', $wrapperStart) - $wrapperStart + 1);
+    expect($wrapperTag)->not->toContain('is-sub')
+        ->and($wrapperTag)->toContain('v[&#039;ecg_sinus&#039;] === &#039;0&#039;');
+
+    // Save rhythm=other, rate, IVCD, STEMI + location.
+    [$payload] = procedurePayload('discharge');
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/discharge', [
+        ...$payload,
+        'ecg_normal' => '1',
+        'ecg_sinus' => '0',
+        'ecg_other_rhythm' => 'Flutter',
+        'ecg_ecg_hr' => 92,
+        'ecg_lbbb' => '0',
+        'ecg_rbbb' => '1',
+        'ecg_ivcd' => '1',
+        'ecg_ischemic_finding' => 'stemi',
+        'ecg_ecg_mi_location_inf' => '1',
+        'ecg_other' => 'T inversion',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $study = DischargeStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    expect($study->ecg_ivcd)->toBe('1')
+        ->and($study->ecg_ischemic_finding)->toBe('stemi')
+        ->and($study->ecg_ami)->toBe('1')
+        ->and($study->ecg_mi)->toBe('1')
+        ->and($study->ecg_ecg_mi_location_inf)->toBe('1');
+
+    // Switching Abnormal ECG to No preserves older Rate/LBBB/RBBB values when omitted.
+    $this->actingAs($this->nurse)->put("/dashboard/procedures/discharge/{$study->id}", [
+        ...$payload,
+        'ecg_normal' => '0',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    expect($study->fresh()->ecg_ecg_hr)->toBe(92.0)
+        ->and($study->fresh()->ecg_rbbb)->toBe('1');
+
+    // Legacy ischemic record opens mapped to STEMI and still prints cleanly.
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/discharge', $payload)->assertRedirect();
+    $legacy = DischargeStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    $legacy->forceFill([
+        'ecg_normal' => '1',
+        'ecg_ischemic' => '1',
+        'ecg_ami' => '1',
+        'ecg_mi' => '1',
+        'ecg_ecg_mi_location_antrolateral' => '1',
+    ])->save();
+    $legacyEdit = $this->actingAs($this->nurse)->get("/dashboard/procedures/discharge/{$legacy->id}/edit")->assertOk()->getContent();
+    expect($legacyEdit)->toContain('<option value="stemi" selected>STEMI</option>');
+
+    $this->actingAs($this->nurse)->get("/dashboard/procedures/discharge/{$legacy->id}")
+        ->assertOk()
+        ->assertSee('STEMI (Anterolateral)');
+});
+
+test('angiography Result drops (Legacy) and Recommendations sit on one row with an other multi-option dropdown', function () {
+    $html = $this->actingAs($this->nurse)->get(startStudyUrl($this->nurse, 'angiography'))->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('<label for="f-result_legacy">Result</label>')
+        ->not->toContain('Result (Legacy)')
+        ->toContain('name="result_legacy"');
+
+    $recStart = strpos($html, '>Recommendations</div>');
+    $recEnd = strpos($html, 'name="recommend_pci_lad"', $recStart);
+    $rec = substr($html, $recStart, $recEnd - $recStart);
+
+    expect($rec)->toContain('<div class="row" data-max-cols="6" data-min-width="140"')
+        ->toContain('name="PCI"')
+        ->toContain('name="PTCA"')
+        ->toContain('Medial treatment if failed PCI')
+        ->toContain('name="recommend_treatment"')
+        ->toContain('name="recommend_cabg"')
+        ->toContain('<label>other</label>')
+        ->toContain('class="cx-dropdown cx-group-dropdown"');
+
+    $otherOptions = [
+        'recommend_fallowup', 'recommend_avr', 'recommend_mvr', 'recommend_tvRepair', 'recommend_TAVI',
+        'recommend_mvrepair', 'recommend_pciwithplannedcabg', 'recommend_further_evaluation_ivus',
+        'recommend_further_evaluation_ffr', 'recommend_further_evaluation_viability', 'cabgVsMultivesselPCI',
+        'LifeStyleModificationAndFollowUp', 'peripheralVascularIntervention', 'PTMC', 'PTPA',
+        'medical_treatment_if_failed_look_see_for_PCI',
+    ];
+    foreach ($otherOptions as $field) {
+        expect($rec)->toContain("<input type=\"checkbox\" name=\"{$field}\" value=\"1\"");
+    }
+
+    // Saving every option in the other dropdown plus main row options and free text works and reports.
+    [$payload] = procedurePayload('angiography');
+    $savePayload = [
+        ...$payload,
+        'PCI' => '1',
+        'recommend_pci_lad' => '1',
+        'PTCA' => '1',
+        'PTCA_vessel' => 'LCX',
+        'medial_treatment' => '1',
+        'medial_treatment_vessel' => 'RCA',
+        'recommend_treatment' => '1',
+        'recommend_cabg' => '1',
+        'other_recommendation' => 'Discuss at heart team',
+        ...array_fill_keys($otherOptions, '1'),
+    ];
+    $this->actingAs($this->nurse)->post('/dashboard/procedures/angiography', $savePayload)
+        ->assertSessionHasNoErrors()->assertRedirect();
+
+    $study = AngiographyStudy::withoutGlobalScope(HospitalScope::class)->latest('id')->firstOrFail();
+    foreach ($otherOptions as $field) {
+        $expected = in_array($field, ['recommend_fallowup', 'recommend_avr', 'recommend_mvr', 'recommend_tvRepair', 'recommend_TAVI', 'recommend_mvrepair', 'recommend_pciwithplannedcabg'], true)
+            ? '1'
+            : true;
+        expect($study->getAttribute($field))->toBe($expected, "Failed asserting {$field} saved");
+    }
+
+    $report = $this->actingAs($this->nurse)->get("/dashboard/procedures/angiography/{$study->id}")->assertOk()->getContent();
+    expect($report)
+        ->toContain('PCI on LAD')
+        ->toContain('PTCA on LCX')
+        ->toContain('Medical treatment if failed PCI on RCA')
+        ->toContain('medical follow up')
+        ->toContain('medical treatment')
+        ->toContain('CABG')
+        ->toContain('AVR')
+        ->toContain('TAVI')
+        ->toContain('Ivus study')
+        ->toContain('PTMC')
+        ->toContain('PTPA')
+        ->toContain('Discuss at heart team');
 });
