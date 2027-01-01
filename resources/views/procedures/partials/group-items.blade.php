@@ -11,7 +11,7 @@
 @php
     $disclosureGroups = config('procedures.'.$procedure.'.disclosure_groups', []);
     $disclosureOf = fn (array $item): ?string => in_array(Arr::first($item['fields'])['group'] ?? null, $disclosureGroups, true) ? Arr::first($item['fields'])['group'] : null;
-    $revealOf = fn (array $item): ?string => Arr::first($item['fields'])['reveal_after'] ?? null;
+    $revealOf = fn (array $item): ?string => ($skipReveal ?? false) ? null : (Arr::first($item['fields'])['reveal_after'] ?? null);
     $runs = $items->chunkWhile(fn (array $item, int $key, $chunk) => $disclosureOf($item) === $disclosureOf($chunk->last()) && $revealOf($item) === $revealOf($chunk->last()))->values();
 @endphp
 @foreach ($runs as $run)
@@ -29,8 +29,8 @@
         @include('procedures.partials.group-run', ['items' => $run, 'headings' => true, 'disclosureTitle' => $disclosureTitle ?? null])
     @else
         @php $hasErrors = $run->contains(fn (array $item) => collect($item['fields'])->keys()->contains(fn ($name) => $errors->has($name))); @endphp
-        <div class="disclosure-part" x-data="{ open: @js($hasErrors), set: 0, recount() { this.set = Array.from(this.$refs.panel.querySelectorAll('select[name], input[name]')).filter((el) => el.type === 'checkbox' ? el.checked : el.value !== '').length } }"
-             x-init="recount()" x-on:change="recount()" x-on:choices-sync.window="$nextTick(() => recount())" :class="{ 'is-open': open }">
+        <div class="disclosure-part" x-data="{ open: @js($hasErrors), set: 0, recount() { this.set = Array.from(this.$refs.panel.querySelectorAll('select[name], input[name], textarea[name]')).filter((el) => el.type === 'checkbox' ? el.checked : el.value !== '').length } }"
+             x-init="recount()" x-on:change="recount()" x-on:input="recount()" x-on:choices-sync.window="$nextTick(() => recount())" :class="{ 'is-open': open }">
             <button type="button" class="collapse-trigger" :aria-expanded="open" x-on:click="open = ! open">
                 <span>{{ $disclosure }} <span class="disclosure-count" x-show="set > 0" x-cloak x-text="'(' + set + ')'"></span></span>
             </button>

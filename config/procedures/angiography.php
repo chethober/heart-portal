@@ -743,7 +743,7 @@ return [
                 'PCI' => ['type' => 'choice', 'label' => 'PCI', 'group' => 'Recommendations', 'options' => ['0' => 'No', '1' => 'Yes'], 'blank' => ['9']],
                 'PTCA' => ['type' => 'choice', 'label' => 'PTCA', 'group' => 'Recommendations', 'options' => ['0' => 'No', '1' => 'Yes'], 'blank' => ['9']],
                 'PTCA_vessel' => ['type' => 'text', 'label' => 'vessel', 'group' => 'Recommendations', 'show_if' => ['PTCA', '1']],
-                'medial_treatment' => ['type' => 'choice', 'label' => 'Medial treatment if failed PCI', 'group' => 'Recommendations', 'options' => ['0' => 'No', '1' => 'Yes'], 'blank' => ['9']],
+                'medial_treatment' => ['type' => 'choice', 'label' => 'medical tx. of failed pci', 'report_label' => 'Medical treatment if failed PCI', 'group' => 'Recommendations', 'options' => ['0' => 'No', '1' => 'Yes'], 'blank' => ['9']],
                 'medial_treatment_vessel' => ['type' => 'text', 'label' => 'vessel', 'group' => 'Recommendations', 'show_if' => ['medial_treatment', '1']],
                 'recommend_treatment' => ['type' => 'choice', 'label' => 'medical treatment', 'group' => 'Recommendations', 'options' => ['0' => 'No', '1' => 'Yes'], 'blank' => ['9']],
                 'recommend_cabg' => ['type' => 'choice', 'label' => 'CABG', 'group' => 'Recommendations', 'options' => ['0' => 'No', '1' => 'Yes'], 'blank' => ['9']],

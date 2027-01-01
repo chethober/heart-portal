@@ -36,11 +36,50 @@ final class RhcReport extends ProcedureReport
 
     protected function build(): array
     {
+        return [
+            self::section(null, [
+                self::line(null, $this->introduction()),
+                self::line(null, $this->technique()),
+            ]),
+            self::section(__('Findings'), [
+                self::tableLine(__('O2 saturation and pressures'), $this->pressuresTable()),
+                self::line(__('Hemodynamic data'), $this->hemodynamics()),
+                self::line(__('BSA / Hemoglobin'), $this->bsaHemoglobin()),
+            ]),
+            self::section(null, [
+                self::line(__('Result'), ($result = $this->text('right_heart_result')) ? self::sentence($result) : null),
+                self::line(__('Recommendation'), ($advice = $this->text('right_heart_recommendation')) ? self::sentence($advice) : null),
+                self::line(__('Entrance'), $this->dateTime('DateOf_entrance_date', 'entrance_time')),
+                self::line(__('Exit'), $this->dateTime('DateOf_exit_date', 'exit_time')),
+            ]),
+        ];
+    }
+
+    private function introduction(): string
+    {
+        $text = 'The patient is '.($this->ageAndGender() ?? 'a patient');
+        if ($indication = $this->choiceOrOther('indication', 'indication_other')) {
+            $text .= ", for {$indication}";
+        }
+
+        return self::sentence($text);
+    }
+
+    private function technique(): string
+    {
         $via = $this->join([
             ($access = $this->text('Access')) ? "via {$access} vein" : null,
             ($catheter = $this->text('catheter')) ? "with {$catheter} catheter" : null,
         ], ' and ');
 
+        return self::sentence('Right heart catheterization was done'.($via !== '' ? " {$via}" : '').' and the following results were obtained');
+    }
+
+    /**
+     * @return list<list<string>>
+     */
+    private function pressuresTable(): array
+    {
         $table = [[__('Site'), __('O2 saturation %'), __('Mean pressure (mmHg)'), __('Systolic pressure (mmHg)'), __('Diastolic pressure (mmHg)')]];
         foreach (self::SITES as $site => $fields) {
             $row = array_map(fn (?string $name) => $name ? ($this->value($name) ?? '') : '', $fields);
@@ -49,26 +88,25 @@ final class RhcReport extends ProcedureReport
             }
         }
 
-        return [
-            self::section(__('Right heart catheterization'), [
-                self::line(__('Indication'), $this->choiceOrOther('indication', 'indication_other')),
-                self::line(null, self::sentence('Right heart catheterization was done'.($via !== '' ? " {$via}" : '').' and the following results were obtained')),
-            ], $table),
-            self::section(__('Haemodynamics'), [
-                self::line('BSA', $this->value('bsa')),
-                self::line('HB', $this->value('hb')),
-                self::line(__('Cardiac output'), $this->unit('cardiac_output', 'L/min')),
-                self::line(__('Cardiac index'), $this->unit('cardiac_index', 'L/min/m²')),
-                self::line(__('Pulmonary vascular resistance'), $this->pvr()),
-                self::line(__('Systemic vascular resistance'), $this->unit('svr', 'Wood units')),
-            ]),
-            self::section(null, [
-                self::line(__('Result'), ($result = $this->text('right_heart_result')) ? self::sentence($result) : null),
-                self::line(__('Recommendation'), ($advice = $this->text('right_heart_recommendation')) ? self::sentence($advice) : null),
-                self::line(__('Entrance time'), $this->dateTime('DateOf_entrance_date', 'entrance_time')),
-                self::line(__('Exit time'), $this->dateTime('DateOf_exit_date', 'exit_time')),
-            ]),
-        ];
+        return $table;
+    }
+
+    private function hemodynamics(): ?string
+    {
+        return $this->join([
+            ($co = $this->unit('cardiac_output', 'L/min')) !== null ? "CO {$co}" : null,
+            ($ci = $this->unit('cardiac_index', 'L/min/m²')) !== null ? "CI {$ci}" : null,
+            ($pvr = $this->pvr()) !== null ? "PVR {$pvr}" : null,
+            ($svr = $this->unit('svr', 'Wood units')) !== null ? "SVR {$svr}" : null,
+        ]) ?: null;
+    }
+
+    private function bsaHemoglobin(): ?string
+    {
+        return $this->join([
+            ($bsa = $this->value('bsa')) !== null ? "BSA {$bsa}" : null,
+            ($hb = $this->value('hb')) !== null ? "HB {$hb}" : null,
+        ]) ?: null;
     }
 
     /**

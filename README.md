@@ -27,7 +27,7 @@ doctors sign the report, and every step is audited.
   only be *amended* with a reason, and every signed version is preserved with the signature it
   was signed with. Bilingual printable report with the hospital's name and logo.
 - **Cath lab and discharge forms** — coronary angiography, coronary angioplasty (PCI), right heart
-  catheterization, peripheral angiography, cardiac intervention and discharge summary, ported from
+  catheterization, peripheral angiography, cardiac structural intervention and discharge summary, ported from
   the legacy *heart* system. They follow the same draft → signed → amended workflow as echo
   studies (the discharge summary is signed by the intern, then the resident, then the attending
   physician, each of whom may correct it before signing); angiography, angioplasty and discharge reports are written up as clinical narratives.

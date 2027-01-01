@@ -1433,7 +1433,7 @@ test('angiography Result drops (Legacy) and Recommendations sit on one row with 
     expect($rec)->toContain('<div class="row" data-max-cols="6" data-min-width="140"')
         ->toContain('name="PCI"')
         ->toContain('name="PTCA"')
-        ->toContain('Medial treatment if failed PCI')
+        ->toContain('medical tx. of failed pci')
         ->toContain('name="recommend_treatment"')
         ->toContain('name="recommend_cabg"')
         ->toContain('<label>other</label>')
