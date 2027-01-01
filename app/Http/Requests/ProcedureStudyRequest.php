@@ -84,7 +84,7 @@ class ProcedureStudyRequest extends FormRequest
         $study = $this->study();
 
         foreach ($fields as $name => $field) {
-            $displayHidden = (isset($field['display_if']) && (string) ($values[$field['display_if'][0]] ?? '') !== $field['display_if'][1])
+            $displayHidden = (isset($field['display_if']) && ! in_array((string) ($values[$field['display_if'][0]] ?? ''), (array) $field['display_if'][1], true))
                 || (isset($field['show_if']) && ($hidden[$field['show_if'][0]] ?? false));
             $hidden[$name] = $displayHidden;
 

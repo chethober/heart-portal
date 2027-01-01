@@ -214,7 +214,7 @@ abstract class ProcedureReport
                 if (isset($this->reported[$name]) || ($value = $this->display($name)) === null) {
                     continue;
                 }
-                $items[] = ['label' => $this->fields[$name]['label'], 'value' => $value];
+                $items[] = ['label' => $this->fields[$name]['report_label'] ?? $this->fields[$name]['label'], 'value' => $value];
             }
             if ($items !== []) {
                 $appendix[] = ['title' => $this->language() === 'fa' ? ($section['fa'] ?? $section['title']) : $section['title'], 'items' => $items];

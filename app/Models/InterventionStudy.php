@@ -3,7 +3,7 @@
 namespace App\Models;
 
 /**
- * One cardiac intervention. Fields are listed in config/procedures/intervention.php.
+ * One cardiac structural intervention. Fields are listed in config/procedures/intervention.php.
  */
 class InterventionStudy extends ProcedureStudy
 {

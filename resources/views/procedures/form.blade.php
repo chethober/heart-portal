@@ -64,7 +64,9 @@
             if (isset($fields[$parent]) && ($outer = $visible($fields[$parent])) !== null) {
                 $parts[] = $outer;
             }
-            $parts[] = "v['{$parent}'] === '{$code}'";
+            $parts[] = is_array($code)
+                ? '['.implode(', ', array_map(fn (string $c) => "'{$c}'", $code))."].includes(v['{$parent}'])"
+                : "v['{$parent}'] === '{$code}'";
         }
 
         return $parts === [] ? null : implode(' && ', array_unique($parts));
@@ -321,8 +323,13 @@
                                             $skipParts[] = $bp;
                                         }
                                         $barOpen = collect($barParts)->first(fn (int $bp) => $groups[$bp]->contains(fn (array $item) => collect($item['fields'])->keys()->contains(fn ($name) => $errors->has($name))));
+                                        $barFields = collect($barParts)->flatMap(fn (int $bp) => $groups[$bp]->flatMap(fn (array $item) => array_values($item['fields'])));
+                                        $barReveals = $barFields->pluck('reveal_after')->unique();
+                                        $barReveal = $barFields->isNotEmpty() && $barReveals->count() === 1 ? $barReveals->first() : null;
+                                        $barRevealed = $barReveal === null || $barOpen !== null || ! in_array((string) $value($barReveal), ['', '0'], true);
                                     @endphp
                                     <div style="flex: 1 1 100%;"
+                                         @if ($barReveal !== null) x-show="{{ $barOpen !== null ? 'true || ' : '' }}! ['', '0'].includes(v['{{ $barReveal }}'] ?? '')" @unless ($barRevealed) x-cloak @endunless @endif
                                          x-data="{ active: @js($barOpen), counts: {}, recount() { @foreach ($barParts as $bp) this.counts[{{ $bp }}] = Array.from(this.$refs.panel{{ $bp }}.querySelectorAll('select[name], input[name], textarea[name]')).filter((el) => el.type === 'checkbox' ? el.checked : el.value !== '').length; @endforeach } }"
                                          x-init="recount()" x-on:change="recount()" x-on:input="recount()" x-on:choices-sync.window="$nextTick(() => recount())">
                                         <div class="collapse-bar">
@@ -336,24 +343,50 @@
                                             @php $barGroup = $groups[$bp]->first()['group']; @endphp
                                             <div class="collapse-panel" style="margin-top: 10px;" x-ref="panel{{ $bp }}" x-show="active === {{ $bp }}" @if ($barOpen !== $bp) x-cloak @endif>
                                                 <div class="row"@if ($barGroup !== null && in_array($barGroup, $oneRowGroups, true)) data-max-cols="6" data-min-width="140"@endif>
-                                                    @include('procedures.partials.group-items', ['items' => $groups[$bp], 'disclosureTitle' => $barGroup])
+                                                    @include('procedures.partials.group-items', ['items' => $groups[$bp], 'disclosureTitle' => $barGroup, 'skipReveal' => $barReveal !== null])
                                                 </div>
                                             </div>
                                         @endforeach
                                     </div>
                                 @else
+                                    @php
+                                        $groupFields = $chunk->flatMap(fn (array $item) => array_values($item['fields']));
+                                        $groupHasErrors = $chunk->contains(fn (array $item) => collect($item['fields'])->keys()->contains(fn ($name) => $errors->has($name)));
+                                        $groupConditions = $groupFields->map(fn (array $field) => $visible($field));
+                                        $groupShowParts = [];
+                                        if ($groupConditions->isNotEmpty() && ! $groupConditions->contains(null)) {
+                                            $uniqueConditions = $groupConditions->unique()->values();
+                                            $groupShowParts[] = $uniqueConditions->count() === 1
+                                                ? $uniqueConditions->first()
+                                                : '('.$uniqueConditions->map(fn (string $cond) => '('.$cond.')')->implode(' || ').')';
+                                        }
+                                        $groupReveals = $groupFields->pluck('reveal_after')->unique();
+                                        $groupReveal = $groupFields->isNotEmpty() && $groupReveals->count() === 1 ? $groupReveals->first() : null;
+                                        if ($groupReveal !== null) {
+                                            $groupShowParts[] = $groupHasErrors ? 'true' : "! ['', '0'].includes(v['{$groupReveal}'] ?? '')";
+                                        }
+                                        $groupShow = implode(' && ', $groupShowParts);
+                                    @endphp
                                     @if ($group !== null && ! in_array($group, [...$disclosureGroups, ...$hiddenHeadings], true))
-                                        <div class="subsection-title" style="flex: 1 1 100%; margin: 8px 0 0">{{ $group }}</div>
+                                        <div class="subsection-title" style="flex: 1 1 100%; margin: 8px 0 0"@if ($groupShow !== '') x-show="{{ $groupShow }}" x-cloak @endif>{{ $group }}</div>
                                     @endif
                                     @if ($group !== null && in_array($group, $oneRowGroups, true))
                                         @php
-                                            $rowConditions = $chunk->flatMap(fn (array $item) => array_values($item['fields']))->map(fn (array $field) => $visible($field));
-                                            $rowShow = $rowConditions->isNotEmpty() && ! $rowConditions->contains(null)
-                                                ? implode(' && ', array_values(array_intersect(...$rowConditions->map(fn (string $cond) => explode(' && ', $cond))->all())))
-                                                : '';
+                                            $rowConditions = $groupConditions;
+                                            $rowParts = [];
+                                            if ($rowConditions->isNotEmpty() && ! $rowConditions->contains(null)) {
+                                                $common = array_values(array_intersect(...$rowConditions->map(fn (string $cond) => explode(' && ', $cond))->all()));
+                                                if ($common !== []) {
+                                                    $rowParts[] = implode(' && ', $common);
+                                                }
+                                            }
+                                            if ($groupReveal !== null) {
+                                                $rowParts[] = $groupHasErrors ? 'true' : "! ['', '0'].includes(v['{$groupReveal}'] ?? '')";
+                                            }
+                                            $rowShow = implode(' && ', $rowParts);
                                         @endphp
                                         <div class="row" data-max-cols="6" data-min-width="140" style="margin-bottom: 0;"@if ($rowShow !== '') x-show="{{ $rowShow }}" x-cloak @endif>
-                                            @include('procedures.partials.group-items', ['items' => $chunk])
+                                            @include('procedures.partials.group-items', ['items' => $chunk, 'skipReveal' => $groupReveal !== null])
                                         </div>
                                     @else
                                         @include('procedures.partials.group-items', ['items' => $chunk])

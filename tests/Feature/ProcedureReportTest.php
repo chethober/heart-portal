@@ -72,29 +72,32 @@ test('the RHC report tabulates pressures by site and gives the haemodynamics', f
     ]);
     $sections = collect($report->sections());
     $text = $sections->flatMap(fn ($section) => array_map(fn ($line) => ($line['label'] ? $line['label'].': ' : '').$line['text'], $section['lines']))->implode("\n");
+    $tableLine = collect($sections[1]['lines'])->firstWhere('label', 'O2 saturation and pressures');
 
-    expect($sections->first()['table'])->toBe([
-        ['Site', 'O2 saturation %', 'Mean pressure (mmHg)', 'Systolic pressure (mmHg)', 'Diastolic pressure (mmHg)'],
-        ['PCWP', '', '15', '', ''],
-        ['MPA', '70', '35', '50', '20'],
-    ])
+    expect($sections[0]['title'])->toBeNull()
+        ->and($sections[1]['title'])->toBe('Findings')
+        ->and($tableLine['table'])->toBe([
+            ['Site', 'O2 saturation %', 'Mean pressure (mmHg)', 'Systolic pressure (mmHg)', 'Diastolic pressure (mmHg)'],
+            ['PCWP', '', '15', '', ''],
+            ['MPA', '70', '35', '50', '20'],
+        ])
         ->and($text)->toContain('Right heart catheterization was done via femoral vein and with Swan-Ganz catheter')
-        ->and($text)->toContain('Pulmonary vascular resistance: 5 Wood units (calculated)')
+        ->and($text)->toContain('Hemodynamic data: CO 4 L/min, PVR 5 Wood units (calculated)')
         ->and($text)->toContain('Result: Pulmonary hypertension.')
         ->and($report->appendix())->toBe([]);
 
     // A recorded PVR is printed as recorded.
     expect(collect(ProcedureReport::for('rhc', ['pvr' => 3.2, 'mpa_mean' => 35, 'pcwp_mean' => 15, 'cardiac_output' => 4])->sections())
-        ->flatMap(fn ($section) => array_column($section['lines'], 'text'))->all())->toContain('3.2 Wood units');
+        ->flatMap(fn ($section) => array_column($section['lines'], 'text'))->implode("\n"))->toContain('PVR 3.2 Wood units');
 });
 
 test('the RHC report states the indication, or the written-in one for other', function () {
     $lines = fn (array $data) => collect(ProcedureReport::for('rhc', $data)->sections())
         ->flatMap(fn ($section) => array_map(fn ($line) => ($line['label'] ? $line['label'].': ' : '').$line['text'], $section['lines']))->implode("\n");
 
-    expect($lines(['indication' => '3']))->toContain('Indication: Evaluation before valve surgery')
-        ->and($lines(['indication' => '99', 'indication_other' => 'Congenital shunt work-up']))->toContain('Indication: Congenital shunt work-up')
-        ->and($lines(['Access' => 'femoral']))->not->toContain('Indication');
+    expect($lines(['indication' => '3']))->toContain('The patient is a patient, for Evaluation before valve surgery.')
+        ->and($lines(['indication' => '99', 'indication_other' => 'Congenital shunt work-up']))->toContain('The patient is a patient, for Congenital shunt work-up.')
+        ->and($lines(['Access' => 'femoral']))->not->toContain(', for ');
 });
 
 test('peripheral and intervention reports list technical details in a table', function (string $procedure, string $field) {

@@ -110,7 +110,7 @@
 
             <section id="procedures">
                 <h2>{{ __('Cath lab and discharge forms') }}</h2>
-                <p class="mt-4">{{ __('New Study also lists the forms carried over from the heart system: coronary angiography, coronary angioplasty (PCI), right heart catheterization, peripheral angiography, cardiac intervention and the discharge summary.') }}</p>
+                <p class="mt-4">{{ __('New Study also lists the forms carried over from the heart system: coronary angiography, coronary angioplasty (PCI), right heart catheterization, peripheral angiography, cardiac structural intervention and the discharge summary.') }}</p>
                 <ul>
                     <li>{{ __('Each form can be linked to one of the patient\'s admissions and is saved as a draft, then signed and amended exactly like an echo report.') }}</li>
                     <li>{{ __('Angiography, angioplasty and discharge reports are written up as a narrative from the fields you fill in; the other forms list the filled-in fields section by section.') }}</li>
